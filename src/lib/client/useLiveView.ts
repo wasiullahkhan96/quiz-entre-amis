@@ -2,11 +2,12 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { publishableKey, supabaseUrl } from "@/lib/supabase/env";
 import { ApiError } from "./api";
 
 let realtime: SupabaseClient | undefined;
 function realtimeClient() {
-  realtime ??= createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
+  realtime ??= createClient(supabaseUrl()!, publishableKey()!, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   return realtime;
