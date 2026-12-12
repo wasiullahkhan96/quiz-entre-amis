@@ -1,7 +1,7 @@
 import "server-only";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { AppError } from "@/lib/errors";
-import { checkAvatarJpeg } from "@/lib/avatar-image";
+import { checkAvatarJpeg, stripJpegMetadata } from "@/lib/avatar-image";
 import { db } from "@/lib/supabase/server";
 import { secretKey } from "@/lib/supabase/env";
 import { avatars as EMOJIS } from "./party";
@@ -49,9 +49,13 @@ export async function readSelfie(file: File): Promise<Uint8Array> {
   if (file.size === 0) throw new AppError(400, "invalid_avatar");
   if (file.size > 150 * 1024) throw new AppError(413, "avatar_too_large");
   if (file.type && file.type !== "image/jpeg") throw new AppError(415, "invalid_avatar");
-  const bytes = new Uint8Array(await file.arrayBuffer());
+  // Metadata is removed, not refused: iOS Safari's canvas JPEGs carry a small EXIF block.
+  const bytes = stripJpegMetadata(new Uint8Array(await file.arrayBuffer()));
   const check = checkAvatarJpeg(bytes);
-  if (!check.ok) throw new AppError(check.reason === "too_large" ? 413 : 415, check.reason === "too_large" ? "avatar_too_large" : "invalid_avatar");
+  if (!check.ok) {
+    console.warn("selfie rejected:", check.reason, { bytes: file.size, type: file.type || "(none)" });
+    throw new AppError(check.reason === "too_large" ? 413 : 415, check.reason === "too_large" ? "avatar_too_large" : "invalid_avatar");
+  }
   return bytes;
 }
 

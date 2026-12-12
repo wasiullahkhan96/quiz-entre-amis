@@ -54,6 +54,45 @@ export function checkAvatarJpeg(bytes: Uint8Array): AvatarCheck {
   return { ok: true, width, height };
 }
 
+/**
+ * Removes metadata segments from a JPEG: EXIF/XMP (APP1), IPTC (APP13) and
+ * comments. Browsers usually write none when re-encoding through a canvas,
+ * but iOS Safari adds a small EXIF block, and EXIF can carry GPS coordinates,
+ * so it is dropped rather than stored. Returns the input unchanged if it
+ * doesn't parse as a JPEG (the checks then reject it).
+ */
+export function stripJpegMetadata(bytes: Uint8Array): Uint8Array {
+  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return bytes;
+  const keep: Uint8Array[] = [bytes.subarray(0, 2)];
+  let i = 2;
+  while (i + 4 <= bytes.length) {
+    if (bytes[i] !== 0xff) return bytes;
+    const marker = bytes[i + 1];
+    if (marker === 0xff) {
+      i++;
+      continue;
+    }
+    if (marker === 0xd9 || marker === 0xda) break; // the rest is image data
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+      keep.push(bytes.subarray(i, i + 2));
+      i += 2;
+      continue;
+    }
+    const len = (bytes[i + 2] << 8) | bytes[i + 3];
+    if (len < 2 || i + 2 + len > bytes.length) return bytes;
+    if (marker !== 0xe1 && marker !== 0xed && marker !== 0xfe) keep.push(bytes.subarray(i, i + 2 + len));
+    i += 2 + len;
+  }
+  keep.push(bytes.subarray(i));
+  const out = new Uint8Array(keep.reduce((n, k) => n + k.length, 0));
+  let at = 0;
+  for (const k of keep) {
+    out.set(k, at);
+    at += k.length;
+  }
+  return out;
+}
+
 const ascii = (b: Uint8Array, at: number, n: number) => String.fromCharCode(...b.subarray(at, at + n));
 
 /** Up to two letters for the fallback avatar ("Mira Ben" → "MB", "zoé" → "Z"). */
