@@ -125,17 +125,11 @@
   max-width: 720px;
   margin: 12px auto 22px;
 }
-.break summary {
-  cursor: pointer;
-  font-weight: 800;
-  padding: 12px;
-}
 .break h2 {
   margin-top: 12px;
   overflow-wrap: anywhere;
   font-size: clamp(23px, 3vw, 34px);
 }
-.break input,
 .break button {
   margin: 6px auto;
 }

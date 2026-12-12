@@ -319,18 +319,16 @@ function finalRisk(game: GameRow) {
 }
 
 // Breaks only run on the board. A version guard protects transitions, and
-// a separate revision serializes private ballots without broadcasting each vote.
+// a separate revision serializes private wagers without broadcasting each choice.
 export async function intermission(
   gameId: string,
   token: string,
   index: number,
-  action: "vote" | "risk" | "close" | "pick",
-  prompt: string,
+  action: "risk" | "close" | "pick",
   choice: number,
-  kind: "vote" | "risk",
 ) {
-  const voter = action === "pick" ? await authorizePlayer(gameId, token) : null;
-  if (!voter) await authorizeHost(gameId, token);
+  const player = action === "pick" ? await authorizePlayer(gameId, token) : null;
+  if (!player) await authorizeHost(gameId, token);
   for (let attempt = 0; attempt < 45; attempt++) {
     const game = await loadGame(gameId);
     if (game.status !== "board" || game.question_index !== index) throw conflict("stale_state");
@@ -338,36 +336,20 @@ export async function intermission(
     const q = qs[index];
     const old = q.party?.revision;
     const party: Party = partyFor(q, gameId) ?? { gameId, revision: 0 };
-    const active = party.risk ?? party.poll;
-    if (action === "pick" && voter) {
-      if (
-        !active ||
-        active.closed ||
-        kind !== active.kind ||
-        !Number.isInteger(choice) ||
-        choice < 0 ||
-        choice >= active.options.length
-      )
+    const active = party.risk;
+    if (action === "pick" && player) {
+      if (!active || active.closed || !Number.isInteger(choice) || choice < 0 || choice >= active.options.length)
         throw conflict("invalid_pick");
-      if (active.ballots[voter.id] !== undefined) throw conflict("duplicate");
-      active.ballots[voter.id] = choice;
+      if (active.ballots[player.id] !== undefined) throw conflict("duplicate");
+      active.ballots[player.id] = choice;
     } else if (action === "close") {
-      if (!active || active.closed || active.kind !== kind) throw conflict("closed");
+      if (!active || active.closed) throw conflict("closed");
       active.closed = true;
-      // Discard the voter-to-choice mapping as soon as the poll closes.
-      if (active.kind === "vote") {
-        active.totals = breakView(party)!.totals;
-        active.ballots = {};
-      }
     } else {
-      if (party.risk || (active && !active.closed) || action === "pick") throw conflict("round_open");
-      if (action === "risk" && index !== qs.length - 2) throw conflict("not_final");
-      if (action === "vote" && (party.poll || !prompt.trim())) throw conflict("invalid_vote");
-      const options = action === "risk" ? stakes.map((n) => n + "%") : (await loadPlayers(game)).map((p) => p.name);
-      party[action === "vote" ? "poll" : "risk"] = {
-        kind: action,
-        prompt: action === "risk" ? "" : prompt,
-        options,
+      if (active || action !== "risk") throw conflict("round_open");
+      if (index !== qs.length - 2) throw conflict("not_final");
+      party.risk = {
+        options: stakes.map((n) => n + "%"),
         closed: false,
         ballots: {},
       };
@@ -377,7 +359,7 @@ export async function intermission(
     const path = "questions->" + index + "->party->>revision";
     const update = db()
       .from("games")
-      .update({ questions: qs, version: game.version + (voter ? 0 : 1) })
+      .update({ questions: qs, version: game.version + (player ? 0 : 1) })
       .eq("id", gameId)
       .eq("version", game.version)
       .eq("status", "board");

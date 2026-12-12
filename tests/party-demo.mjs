@@ -147,22 +147,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       console.log(stage, answers);
       await click("Leaderboard");
       await all((p) => see(p, "Watch the host's screen."));
-      if (q === 0 || q === 6) {
-        stage = q ? "wagers" : "poll";
-        if (q === 0) {
-          await h.locator("summary").click();
-          await click("Open vote");
-        } else await click("Open final wagers");
+      if (q === 6) {
+        stage = "wagers";
+        await click("Open final wagers");
         await all(async (p, i) => {
-          const button = q
-            ? p.getByRole("button", { name: new RegExp("^" + [100, 25, 10][i % 3] + "%") })
-            : p.getByRole("button", { name: names[1 + (i % 8)], exact: true });
+          const button = p.getByRole("button", { name: new RegExp("^" + [100, 25, 10][i % 3] + "%") });
           await button.click();
           await p.getByText(/Locked in/).waitFor();
         });
         await see(h, "30 / 30");
         await click("Reveal results");
-        await see(h, q ? "100% · 10" : "Ben · 4");
+        await see(h, "100% · 10");
         console.log(stage, "30 confirmed");
         await sleep(800);
         await shot(stage);

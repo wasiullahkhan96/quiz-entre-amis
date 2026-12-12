@@ -34,15 +34,8 @@ async function call<T>(method: string, path: string, opts: { token?: string; jso
 export type EditableQuiz = QuizInput & { id: string; updatedAt: string; imageUrls: Record<string, string> };
 
 export const api = {
-  party: (
-    game: string,
-    token: string,
-    index: number,
-    action: "vote" | "risk" | "close" | "pick",
-    kind: "vote" | "risk",
-    choice?: number,
-    prompt?: string,
-  ) => call("POST", "/games/" + game + "/party", { token, json: { index, action, kind, choice, prompt } }),
+  party: (game: string, token: string, index: number, action: "risk" | "close" | "pick", choice?: number) =>
+    call("POST", "/games/" + game + "/party", { token, json: { index, action, choice } }),
   awards: (game: string, token: string) =>
     call<import("../game/party").Awards>("GET", "/games/" + game + "/party?host", { token }),
   stats: (game: string, token: string) =>

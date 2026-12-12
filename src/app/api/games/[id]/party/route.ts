@@ -8,13 +8,11 @@ export const POST = route(async (req, ctx: Ctx) => {
     req,
     z.object({
       index: z.number().int().min(0).max(49),
-      action: z.enum(["vote", "risk", "close", "pick"]),
-      prompt: z.string().trim().max(160).default(""),
+      action: z.enum(["risk", "close", "pick"]),
       choice: z.number().int().default(-1),
-      kind: z.enum(["vote", "risk"]).default("vote"),
     }),
   );
-  return intermission((await ctx.params).id, token, input.index, input.action, input.prompt, input.choice, input.kind);
+  return intermission((await ctx.params).id, token, input.index, input.action, input.choice);
 });
 export const GET = route(async (req, ctx: Ctx) =>
   gameRecap((await ctx.params).id, bearer(req), new URL(req.url).searchParams.has("host")),

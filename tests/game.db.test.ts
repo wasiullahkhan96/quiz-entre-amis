@@ -208,7 +208,7 @@ describe("a full game", () => {
   });
 });
 
-it("keeps ballots private, settles final stakes once, and isolates the next game", async () => {
+it("keeps wagers private, settles final stakes once, and isolates the next game", async () => {
   const quiz = await newQuiz();
   const { gameId: id, hostToken: h, pin } = await startGame(quiz.id, quiz.editToken);
   const [a, b, c] = await Promise.all(["Ana", "Ben", "Cam"].map(async (n) => (await joinGame(pin, n)).playerToken));
@@ -216,26 +216,17 @@ it("keeps ballots private, settles final stakes once, and isolates the next game
   await act("start", -1);
   for (const token of [a, b, c]) await submitAnswer(id, token, 0, 1);
   await act("board", 0);
-  await intermission(id, h, 0, "vote", "Who?", -1, "vote");
-  await Promise.all([a, b, c].map((t, i) => intermission(id, t, 0, "pick", "", i % 2, "vote")));
-  expect((await playerView(id, b)).interlude).toEqual({
-    kind: "vote",
-    prompt: "Who?",
-    options: expect.any(Array),
-    count: 3,
-    closed: false,
-    mine: 1,
-  });
-  await expect(intermission(id, b, 0, "pick", "", 2, "vote")).rejects.toThrow();
-  await expect(act("next", 0)).rejects.toThrow();
-  await intermission(id, h, 0, "close", "", -1, "vote");
-  expect((await hostView(id, h)).interlude?.totals).toEqual([2, 1, 0]);
+  await expect(intermission(id, h, 0, "risk", -1)).rejects.toThrow();
   await act("next", 0);
   for (const token of [a, b, c]) await submitAnswer(id, token, 1, 0);
   const board = await act("board", 1);
-  await intermission(id, h, 1, "risk", "", -1, "risk");
-  for (const t of [a, b]) await intermission(id, t, 1, "pick", "", 2, "risk");
-  await intermission(id, h, 1, "close", "", -1, "risk");
+  await intermission(id, h, 1, "risk", -1);
+  for (const t of [a, b]) await intermission(id, t, 1, "pick", 2);
+  expect((await playerView(id, b)).interlude).toMatchObject({ count: 2, mine: 2, closed: false });
+  expect((await hostView(id, h)).interlude?.totals).toBeUndefined();
+  await expect(intermission(id, b, 1, "pick", 0)).rejects.toThrow();
+  await expect(act("next", 1)).rejects.toThrow();
+  await intermission(id, h, 1, "close", -1);
   await act("next", 1);
   await submitAnswer(id, a, 2, 1);
   await submitAnswer(id, b, 2, 0);

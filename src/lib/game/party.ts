@@ -6,16 +6,13 @@ export const stakes = [10, 25, 100];
 export const emojis = ["👏", "😂", "🔥", "😱", "❤️", "💀"];
 export const avatars = ["🐻", "🐸", "🪩", "🦊", "🐙", "👽", "🦄", "🐧"];
 export type Break = {
-  kind: "vote" | "risk";
-  prompt: string;
   options: string[];
   closed: boolean;
-  totals?: number[];
   ballots: Record<string, number>;
 };
-export type Party = { gameId: string; revision: number; poll?: Break; risk?: Break };
+export type Party = { gameId: string; revision: number; risk?: Break };
 export type Snapshot = Question & { party?: Party };
-export type BreakView = Pick<Break, "kind" | "prompt" | "options" | "closed"> & {
+export type BreakView = Pick<Break, "options" | "closed"> & {
   mine?: number;
   count: number;
   totals?: number[];
@@ -24,18 +21,16 @@ export function partyFor(q: Snapshot | undefined, gameId: string) {
   return q?.party?.gameId === gameId ? q.party : undefined;
 }
 export function breakView(p: Party | undefined, id?: string): BreakView | undefined {
-  const round = p?.risk ?? p?.poll;
+  const round = p?.risk;
   if (!round) return;
-  const { kind, prompt, options, closed, ballots } = round;
+  const { options, closed, ballots } = round;
   const values = Object.values(ballots);
   return {
-    kind,
-    prompt,
     options,
     closed,
-    count: round.totals?.reduce((a, b) => a + b, 0) ?? values.length,
+    count: values.length,
     mine: id ? ballots[id] : undefined,
-    totals: closed ? (round.totals ?? options.map((_, i) => values.filter((v) => v === i).length)) : undefined,
+    totals: closed ? options.map((_, i) => values.filter((v) => v === i).length) : undefined,
   };
 }
 
