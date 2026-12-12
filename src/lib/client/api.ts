@@ -53,8 +53,17 @@ export const api = {
 
   startGame: (quizId: string, editToken: string) =>
     call<{ gameId: string; pin: string; hostToken: string }>("POST", "/games", { token: editToken, json: { quizId } }),
-  join: (pin: string, name: string) =>
-    call<{ gameId: string; playerId: string; playerToken: string }>("POST", "/games/join", { json: { pin, name } }),
+  /** A selfie goes up as multipart with the join itself; never inside realtime messages. */
+  join: (pin: string, name: string, avatar: { emoji?: string; photo?: Blob } = {}) => {
+    type Joined = { gameId: string; playerId: string; playerToken: string };
+    if (!avatar.photo) return call<Joined>("POST", "/games/join", { json: { pin, name, emoji: avatar.emoji } });
+    const form = new FormData();
+    form.set("pin", pin);
+    form.set("name", name);
+    if (avatar.emoji) form.set("emoji", avatar.emoji);
+    form.set("photo", avatar.photo, "selfie.jpg");
+    return call<Joined>("POST", "/games/join", { form });
+  },
   hostView: (gameId: string, token: string) => call<HostView>("GET", `/games/${gameId}/host`, { token }),
   hostAction: (gameId: string, token: string, action: HostAction, index: number) =>
     call<HostView>("POST", `/games/${gameId}/host`, { token, json: { action, index } }),

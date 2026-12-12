@@ -8,6 +8,7 @@ import { Break } from "@/components/party/Break";
 import { COLORS, KEYS } from "@/components/answerStyle";
 import { StatusCard } from "@/components/StatusCard";
 import { TopBar } from "@/components/TopBar";
+import { Avatar } from "@/components/Avatar";
 import type { Locale } from "@/i18n/config";
 import { fmt, ordinal } from "@/i18n/format";
 import type { Dictionary } from "@/i18n/get-dictionary";
@@ -131,7 +132,7 @@ function PlayerLive({ lang, gameId, token, t }: { lang: Locale; gameId: string; 
     const won = view.me.rank === 1 && view.me.score > 0;
     return (
       <Screen lang={lang} t={t} tag={tag} banner={banner}>
-        {won && <Trophy />}
+        {won ? <Trophy /> : <Me view={view} />}
         {message(
           stamp("var(--y)", won ? t.player.victory : t.player.finished, ordinal(view.me.rank, lang)),
           fmt(t.player.points, { n: view.me.score }),
@@ -144,11 +145,19 @@ function PlayerLive({ lang, gameId, token, t }: { lang: Locale; gameId: string; 
 
   return (
     <Screen lang={lang} t={t} tag={tag} banner={banner}>
+      <Me view={view} />
       {message(stamp("var(--g)", t.player.youreIn), t.player.startsSoon)}
       <Reactions game={gameId} />
     </Screen>
   );
 }
+
+/** The player's own avatar, so they can see their selfie made it in. */
+const Me = ({ view }: { view: PlayerView }) => (
+  <div className={s.me} data-testid="my-avatar">
+    <Avatar name={view.me.name} avatar={view.me.avatar} size={112} />
+  </div>
+);
 
 function AnswerGrid({
   q,

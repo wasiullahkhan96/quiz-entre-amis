@@ -12,7 +12,9 @@
     "db:start": "supabase start -x vector,logflare",
     "db:reset": "supabase db reset",
     "db:types": "supabase gen types typescript > src/lib/database.types.ts && oxfmt src/lib/database.types.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:e2e:mock": "playwright test -c playwright.mock.config.ts",
+    "demo:party": "node tests/party-demo.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

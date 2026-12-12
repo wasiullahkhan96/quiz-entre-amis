@@ -2,9 +2,17 @@
 
 export type GameStatus = "lobby" | "question" | "reveal" | "board" | "ended" | "abandoned";
 
+/** A player's chosen avatar. Absent when they picked none (older clients): show initials. */
+export type PlayerAvatar = {
+  emoji?: string;
+  /** Short-lived, game-scoped URL of their selfie. May stop loading once cleaned up. */
+  url?: string;
+};
+
 export type RankedPlayer = {
   id: string;
   name: string;
+  avatar?: PlayerAvatar;
   score: number;
   /** Points won on the last revealed question, streak bonus included. */
   lastPoints: number;

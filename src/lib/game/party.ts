@@ -103,7 +103,7 @@ export function recap(players: RankedPlayer[], answers: Answer[]) {
     const value = Math.max(0, ...stats.map((s) => s[key]));
     const winners = stats.filter((s) => s[key] === value);
     return value && (key !== "best" || value > 1) && (key !== "rush" || players.length > 1)
-      ? [{ key, value, winners: winners.map((s) => s.name) }]
+      ? [{ key, value, winners: winners.map((s) => s.name), ids: winners.map((s) => s.id) }]
       : [];
   });
   return { stats, awards };

@@ -41,11 +41,17 @@
   max-width: 980px;
 }
 .marquee b {
-  padding: 5px 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 13px 3px 3px;
   border: 2px solid;
   border-radius: 30px;
   color: var(--g);
   animation: enter 0.8s backwards;
+}
+.marquee b :global(.avatar) {
+  border: 2px solid currentColor;
 }
 .marquee b:nth-child(3n) {
   color: var(--p);
@@ -93,7 +99,7 @@
   animation: enter 0.6s backwards;
   overflow-wrap: anywhere;
 }
-.step span,
+.step > span,
 .icon {
   display: block;
   font-size: clamp(44px, 6vw, 82px);
@@ -198,7 +204,7 @@
     font-size: 13px;
   }
   .marquee b {
-    padding: 3px 6px;
+    padding: 2px 6px 2px 2px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -221,4 +227,23 @@
   to {
     opacity: 0;
   }
+}
+
+/* Player photos on the podium and in awards. */
+.faces {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0 10px;
+}
+.faces :global(.avatar) {
+  border-color: #fff6e8;
+  box-shadow: 0 0 0 4px #201933, 0 0 0 7px var(--y);
+  animation: enter 0.6s backwards;
+}
+.more {
+  align-self: center;
+  font-weight: 900;
+  font-size: 22px;
 }

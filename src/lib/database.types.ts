@@ -135,6 +135,8 @@ export type Database = {
       };
       players: {
         Row: {
+          avatar_emoji: string | null;
+          avatar_path: string | null;
           game_id: string;
           id: string;
           joined_at: string;
@@ -146,6 +148,8 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          avatar_emoji?: string | null;
+          avatar_path?: string | null;
           game_id: string;
           id?: string;
           joined_at?: string;
@@ -156,6 +160,8 @@ export type Database = {
           token_hash: string;
         };
         Update: {
+          avatar_emoji?: string | null;
+          avatar_path?: string | null;
           game_id?: string;
           id?: string;
           joined_at?: string;
@@ -213,6 +219,7 @@ export type Database = {
     Functions: {
       advance_game: { Args: { p_from_qi: number; p_game: string }; Returns: string };
       answer_grace: { Args: Record<PropertyKey, never>; Returns: string };
+      expired_player_avatars: { Args: { p_keep_hours: number; p_limit: number }; Returns: string[] };
       replay_game: { Args: { p_game: string; p_pin: string }; Returns: string };
       reveal_question: { Args: { p_game: string; p_qi: number }; Returns: boolean };
       submit_answer: {
