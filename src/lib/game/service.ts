@@ -4,6 +4,15 @@ import { quizSchema } from "@/lib/quiz";
 import { authorizeQuiz, imageUrl, isUuid } from "@/lib/quizzes";
 import { breakView, partyFor, recap, standings, stakes, type Party, type Snapshot, type Answer } from "./party";
 import { db } from "@/lib/supabase/server";
+import {
+  avatarsAvailable,
+  avatarView,
+  checkEmoji,
+  isMissingAvatarSchema,
+  readSelfie,
+  removeSelfies,
+  storeSelfie,
+} from "./avatars";
 import { hashToken, newPin, newToken, tokenMatches } from "@/lib/tokens";
 import type { Database } from "@/lib/database.types";
 import type { AnswerOutcome, GameStatus, HostAction, HostView, PlayerView, RankedPlayer } from "./types";
@@ -42,10 +51,16 @@ export async function startGame(quizId: string, editToken: string) {
   return { gameId: game.id, pin: game.pin, hostToken };
 }
 
-export async function joinGame(pin: string, rawName: string) {
+/**
+ * Adds a player. The avatar is optional and kept apart from the nickname: an
+ * emoji from the fixed list and/or a selfie (validated, then stored privately).
+ */
+export async function joinGame(pin: string, rawName: string, avatar: { emoji?: string | null; photo?: File | null } = {}) {
   const name = rawName.trim();
   if (!/^[0-9]{6}$/.test(pin)) throw badRequest("invalid_pin");
   if (name.length < 1 || name.length > 16) throw badRequest("invalid_name");
+  const emoji = checkEmoji(avatar.emoji);
+  const selfie = avatar.photo ? await readSelfie(avatar.photo) : null;
 
   const { data: game, error } = await db().from("games").select("id").eq("pin", pin).in("status", LIVE).maybeSingle();
   if (error) throw error;
@@ -54,13 +69,29 @@ export async function joinGame(pin: string, rawName: string) {
   const { count } = await db().from("players").select("id", { count: "exact", head: true }).eq("game_id", game.id);
   if ((count ?? 0) >= MAX_PLAYERS) throw conflict("game_full");
 
+  const withAvatar = avatarsAvailable() && (emoji || selfie);
+  const avatarPath = withAvatar && selfie ? await storeSelfie(game.id, selfie) : null;
   const playerToken = newToken();
-  const { data: player, error: insertError } = await db()
-    .from("players")
-    .insert({ game_id: game.id, name, token_hash: hashToken(playerToken) })
-    .select("id")
-    .single();
-  if (insertError) throw insertError;
+  const insert = (avatar: boolean) =>
+    db()
+      .from("players")
+      .insert({
+        game_id: game.id,
+        name,
+        token_hash: hashToken(playerToken),
+        ...(avatar && { avatar_emoji: emoji, avatar_path: avatarPath }),
+      })
+      .select("id")
+      .single();
+  let { data: player, error: insertError } = await insert(!!withAvatar);
+  if (withAvatar && isMissingAvatarSchema(insertError)) {
+    ({ data: player, error: insertError } = await insert(false));
+    if (avatarPath) await removeSelfies([avatarPath]).catch(() => {});
+  }
+  if (insertError || !player) {
+    if (avatarPath) await removeSelfies([avatarPath]).catch(() => {}); // the sweep catches it otherwise
+    throw insertError;
+  }
   return { gameId: game.id, playerId: player.id, playerToken };
 }
 
@@ -230,18 +261,33 @@ async function loadGame(gameId: string): Promise<GameRow> {
   return data;
 }
 
+type PlayerScore = Pick<PlayerRow, "id" | "name" | "score" | "last_points" | "streak"> &
+  Partial<Pick<PlayerRow, "avatar_emoji" | "avatar_path">>;
+
+/** Players' scores and avatars; just scores if the avatar migration isn't applied. */
+async function playerRows(gameId: string): Promise<PlayerScore[]> {
+  if (avatarsAvailable()) {
+    const { data, error } = await db()
+      .from("players")
+      .select("id, name, score, last_points, streak, avatar_emoji, avatar_path")
+      .eq("game_id", gameId);
+    if (!error) return data;
+    if (!isMissingAvatarSchema(error)) throw error;
+  }
+  const { data, error } = await db().from("players").select("id, name, score, last_points, streak").eq("game_id", gameId);
+  if (error) throw error;
+  return data;
+}
+
 async function loadPlayers(game: GameRow): Promise<RankedPlayer[]> {
   const gameId = game.id;
-  const { data, error } = await db()
-    .from("players")
-    .select("id, name, score, last_points, streak")
-    .eq("game_id", gameId);
-  if (error) throw error;
+  const data = await playerRows(gameId);
   const showStreak = process.env.DISABLE_STREAK_DISPLAY !== "1";
   return standings(
     data.map((p) => ({
       id: p.id,
       name: p.name,
+      avatar: avatarView(gameId, { id: p.id, avatar_emoji: p.avatar_emoji ?? null, avatar_path: p.avatar_path ?? null }),
       score: p.score,
       lastPoints: p.last_points,
       streak: showStreak ? p.streak : undefined,

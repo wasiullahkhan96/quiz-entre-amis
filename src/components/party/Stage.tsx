@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import type { RankedPlayer } from "@/lib/game/types";
+import { Avatar } from "@/components/Avatar";
 import { api } from "@/lib/client/api";
 import type { Awards } from "@/lib/game/party";
 import s from "./party.module.css";
@@ -49,7 +50,10 @@ export function Intro({
       <div className={s.rays} />
       <div className={s.marquee}>
         {players.map((p) => (
-          <b key={p.id}>{p.name}</b>
+          <b key={p.id}>
+            <Avatar name={p.name} avatar={p.avatar} size={players.length > 20 ? 30 : 40} />
+            {p.name}
+          </b>
         ))}
       </div>
       <div className={s.hero}>
@@ -124,6 +128,7 @@ export function Finale({
           <strong>
             {index + 1} / {list!.length} · {labels[award.key][en ? 1 : 2]}
           </strong>
+          <Faces players={winnersOf(award, players)} size={award.winners.length > 1 ? 88 : 132} />
           <h2>{award.winners.join(" · ")}</h2>
           <p>
             {labels[award.key][en ? 3 : 4]} × {award.value}
@@ -147,6 +152,7 @@ export function Finale({
               return (
                 <div key={rank} className={s.step} style={{ animationDelay: (3 - rank) * 1.3 + "s" }}>
                   <span>{["", "🏆", "🥈", "🥉"][rank]}</span>
+                  <Faces players={group} size={(rank === 1 ? 124 : 96) - (group.length > 1 ? 34 : 0)} />
                   <b>{group.map((p) => p.name).join(" · ")}</b>
                   <small>{group[0].score} pts</small>
                   <div
@@ -169,5 +175,26 @@ export function Finale({
         </>
       )}
     </section>
+  );
+}
+
+/** Award winners, matched by id (falls back to names for older recaps). */
+function winnersOf(award: Awards[number], players: RankedPlayer[]) {
+  const ids = (award as { ids?: string[] }).ids;
+  return ids
+    ? ids.flatMap((id) => players.filter((p) => p.id === id))
+    : players.filter((p) => award.winners.includes(p.name));
+}
+
+function Faces({ players, size }: { players: RankedPlayer[]; size: number }) {
+  if (!players.length) return null;
+  const shown = players.slice(0, 6);
+  return (
+    <div className={s.faces} data-testid="faces">
+      {shown.map((p) => (
+        <Avatar key={p.id} name={p.name} avatar={p.avatar} size={size} />
+      ))}
+      {players.length > shown.length && <span className={s.more}>+{players.length - shown.length}</span>}
+    </div>
   );
 }

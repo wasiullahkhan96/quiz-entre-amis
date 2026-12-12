@@ -245,3 +245,60 @@ it("keeps wagers private, settles final stakes once, and isolates the next game"
   expect(replay.players.every((p) => !p.score)).toBe(true);
   expect(replay.interlude).toBeUndefined();
 });
+
+describe("player avatars", () => {
+  const seg = (m: number, p: number[]) => [0xff, m, (p.length + 2) >> 8, (p.length + 2) & 255, ...p];
+  const selfie = () =>
+    new File(
+      [
+        new Uint8Array([
+          0xff, 0xd8, ...seg(0xe0, [74, 70, 73, 70, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0]),
+          ...seg(0xc0, [8, 1, 0, 1, 0, 1, 1, 0x11, 0]), ...seg(0xda, [1, 1, 0, 0, 63, 0]), 1, 2, 0xff, 0xd9,
+        ]),
+      ],
+      "selfie.jpg",
+      { type: "image/jpeg" },
+    );
+
+  it("stores selfies privately, keeps names apart, and carries avatars into a rematch", async () => {
+    const quiz = await newQuiz();
+    const game = await startGame(quiz.id, quiz.editToken);
+    const pin = game.pin;
+    const mira = await joinGame(pin, "Mira", { photo: selfie() });
+    await joinGame(pin, "Ben", { emoji: "🐸" });
+    await joinGame(pin, "Old");
+    expect(await code(joinGame(pin, "Eve", { emoji: "🍕" }))).toBe("invalid_avatar");
+
+    const view = await hostView(game.gameId, game.hostToken);
+    const byName = Object.fromEntries(view.players.map((p) => [p.name, p.avatar]));
+    expect(byName.Mira?.url).toMatch(new RegExp(`^/api/games/${game.gameId}/avatars/${mira.playerId}\\?`));
+    expect(byName.Ben).toEqual({ emoji: "🐸" });
+    expect(byName.Old).toBeUndefined();
+
+    // Private bucket: no public URL works, only the server can read it.
+    const { data: row } = await db().from("players").select("avatar_path").eq("id", mira.playerId).single();
+    const pub = db().storage.from("player-avatars").getPublicUrl(row!.avatar_path!).data.publicUrl;
+    expect((await fetch(pub)).ok).toBe(false);
+    expect((await db().storage.from("player-avatars").download(row!.avatar_path!)).data?.size).toBeGreaterThan(0);
+
+    // Play to the end and rematch.
+    await hostAction(game.gameId, game.hostToken, "start", -1);
+    for (let i = 0; i < 3; i++) {
+      await hostAction(game.gameId, game.hostToken, "reveal", i);
+      await hostAction(game.gameId, game.hostToken, "next", i);
+    }
+    const rematch = await hostAction(game.gameId, game.hostToken, "replay", 3);
+    const again = Object.fromEntries(rematch.players.map((p) => [p.name, p.avatar]));
+    expect(again.Mira?.url).toMatch(new RegExp(`^/api/games/${rematch.gameId}/avatars/`));
+    expect(again.Ben).toEqual({ emoji: "🐸" });
+    expect((await playerView(rematch.gameId, mira.playerToken)).me.avatar?.url).toBeTruthy();
+  });
+
+  it("only offers selfies for deletion once no recent game uses them", async () => {
+    const { data } = await db().rpc("expired_player_avatars", { p_keep_hours: 12, p_limit: 1000 });
+    const { data: recent } = await db().from("players").select("avatar_path").not("avatar_path", "is", null);
+    const inUse = new Set((recent ?? []).map((r) => r.avatar_path));
+    // Everything uploaded by this test run is recent, so none of it is offered.
+    expect((data as string[]).filter((p) => inUse.has(p))).toEqual([]);
+  });
+});

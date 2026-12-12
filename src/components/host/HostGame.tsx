@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { COLORS, KEYS } from "@/components/answerStyle";
 import { StatusCard } from "@/components/StatusCard";
 import { TopBar } from "@/components/TopBar";
+import { Avatar } from "@/components/Avatar";
 import type { Locale } from "@/i18n/config";
 import { fmt } from "@/i18n/format";
 import type { Dictionary } from "@/i18n/get-dictionary";
@@ -246,7 +247,10 @@ function Lobby({
         <p className="mute">{t.host.waiting}</p>
         <div className={s.chips} aria-live="polite">
           {view.players.map((p) => (
-            <span key={p.id}>{p.name}</span>
+            <span key={p.id} data-testid="lobby-player">
+              <Avatar name={p.name} avatar={p.avatar} size={36} />
+              {p.name}
+            </span>
           ))}
         </div>
         <div className="row center" style={{ marginTop: 30 }}>
@@ -341,6 +345,7 @@ function Board({
       {players.map((p, i) => (
         <div key={p.id} className={s.brow} style={{ animationDelay: `${(i + offset) * 0.07}s` }}>
           <span className={s.rank}>{p.rank}</span>
+          <Avatar name={p.name} avatar={p.avatar} size={44} />
           {p.name}
           {showGain && p.lastPoints !== 0 && (
             <span className={s.gain}>

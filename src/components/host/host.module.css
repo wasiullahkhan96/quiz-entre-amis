@@ -48,24 +48,27 @@
   margin-top: 16px;
   justify-content: center;
 }
-.chips span {
+.chips > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   background: #fff;
   border: var(--line);
   border-radius: 999px;
-  padding: 7px 16px;
+  padding: 4px 16px 4px 4px;
   font-weight: 800;
   animation: pop 0.3s;
 }
-.chips span:nth-child(4n + 1) {
+.chips > span:nth-child(4n + 1) {
   background: var(--g);
 }
-.chips span:nth-child(4n + 2) {
+.chips > span:nth-child(4n + 2) {
   background: var(--p);
 }
-.chips span:nth-child(4n + 3) {
+.chips > span:nth-child(4n + 3) {
   background: var(--y);
 }
-.chips span:nth-child(4n) {
+.chips > span:nth-child(4n) {
   background: var(--b);
 }
 

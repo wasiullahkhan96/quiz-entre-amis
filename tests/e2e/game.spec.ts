@@ -34,13 +34,16 @@ test("host and two players play a full game, then a rematch", async ({ browser }
   // ---- Two players join from the QR link
   const alice = await phone(browser);
   const bob = await phone(browser);
-  for (const [page, name] of [
-    [alice, "Alice"],
-    [bob, "Bob"],
+  for (const [page, name, emoji] of [
+    [alice, "Alice", "🦊"],
+    [bob, "Bob", "🐸"],
   ] as const) {
     await page.goto(`/fr/play/${pin}`);
     await expectNoSideScroll(page);
     await page.getByLabel("Ton pseudo").fill(name);
+    // An avatar (selfie or emoji) is required before joining.
+    await expect(page.getByRole("button", { name: "C'est parti" })).toBeDisabled();
+    await page.getByRole("button", { name: emoji }).click();
     await page.getByRole("button", { name: "C'est parti" }).click();
     await expect(page.getByText("Tu es dedans !")).toBeVisible();
   }
@@ -105,6 +108,7 @@ test("joining with an unknown PIN shows a clear message", async ({ page }) => {
   await page.goto("/en");
   await page.getByLabel("PIN code").fill("000000");
   await page.getByLabel("Your nickname").fill("Zoe");
+  await page.getByRole("button", { name: "🐧" }).click();
   await page.getByRole("button", { name: "Let's go" }).click();
   await expect(page.getByText("Game not found: check the PIN.")).toBeVisible();
 });
@@ -131,6 +135,7 @@ test("unavailable audio does not prevent the host from starting", async ({ page,
   const player = await phone(browser);
   await player.goto(`/fr/play/${pin}`);
   await player.getByLabel("Ton pseudo").fill("Alice");
+  await player.getByRole("button", { name: "🦄" }).click();
   await player.getByRole("button", { name: "C'est parti" }).click();
   await expect(player.getByText("Tu es dedans !")).toBeVisible();
   await page.getByRole("button", { name: "Lancer le quiz" }).click();
