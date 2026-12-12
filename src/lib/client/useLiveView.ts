@@ -6,7 +6,7 @@ import { publishableKey, supabaseUrl } from "@/lib/supabase/env";
 import { ApiError } from "./api";
 
 let realtime: SupabaseClient | undefined;
-function realtimeClient() {
+export function realtimeClient() {
   realtime ??= createClient(supabaseUrl()!, publishableKey()!, {
     auth: { persistSession: false, autoRefreshToken: false },
   });

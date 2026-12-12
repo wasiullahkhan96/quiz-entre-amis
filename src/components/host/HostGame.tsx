@@ -15,6 +15,9 @@ import { store } from "@/lib/client/store";
 import { useBrowserValue } from "@/lib/client/useBrowserValue";
 import { useCountdown, useLiveView } from "@/lib/client/useLiveView";
 import type { HostAction, HostView, RankedPlayer } from "@/lib/game/types";
+import { Intro, Finale } from "@/components/party/Stage";
+import { Break } from "@/components/party/Break";
+import { Reactions } from "@/components/party/Reactions";
 import { HostAudio } from "./HostAudio";
 import s from "./host.module.css";
 
@@ -36,6 +39,8 @@ export function HostGame({ lang, gameId, t }: { lang: Locale; gameId: string; t:
 
 function HostLive({ lang, gameId, token, t }: { lang: Locale; gameId: string; token: string; t: T }) {
   const router = useRouter();
+  const [intro, setIntro] = useState(false);
+  const [title, setTitle] = useState("Berlin Quiz Night");
   const [busy, setBusy] = useState(false);
   const load = useCallback(() => api.hostView(gameId, token), [gameId, token]);
   const { view, setView, error, offline, refresh, serverNow } = useLiveView<HostView>({
@@ -50,7 +55,12 @@ function HostLive({ lang, gameId, token, t }: { lang: Locale; gameId: string; to
     if (!view || busy) return;
     setBusy(true);
     try {
-      const next = await api.hostAction(gameId, token, action, view.question?.index ?? (view.status === "lobby" ? -1 : view.total));
+      const next = await api.hostAction(
+        gameId,
+        token,
+        action,
+        view.question?.index ?? (view.status === "lobby" ? -1 : view.total),
+      );
       if (next.gameId !== gameId) {
         store.setHostToken(next.gameId, token);
         router.replace(`/${lang}/host/${next.gameId}`);
@@ -75,12 +85,22 @@ function HostLive({ lang, gameId, token, t }: { lang: Locale; gameId: string; to
   }
   if (!view) return <Shell lang={lang} t={t} tag={t.live.loading} />;
 
+  const start = () => {
+    setIntro(false);
+    void act("start");
+  };
   const banner = (
     <>
       {process.env.NEXT_PUBLIC_DISABLE_GAME_AUDIO !== "1" && (
-        <HostAudio status={view.status} deadline={view.status === "question" ? view.question?.deadline : undefined}
-          serverNow={serverNow} t={t.host} />
+        <HostAudio
+          intro={intro}
+          status={view.status}
+          deadline={view.status === "question" ? view.question?.deadline : undefined}
+          serverNow={serverNow}
+          t={t.host}
+        />
       )}
+      <Reactions game={gameId} host />
       {offline && (
         <p className="mute" role="alert" style={{ textAlign: "center" }}>
           {t.live.reconnecting}
@@ -94,7 +114,25 @@ function HostLive({ lang, gameId, token, t }: { lang: Locale; gameId: string; to
       return (
         <Shell lang={lang} t={t} tag={t.host.lobbyTag}>
           {banner}
-          <Lobby view={view} lang={lang} t={t} busy={busy} onStart={() => act("start")} />
+          {intro ? (
+            <Intro players={view.players} total={view.total} title={title} lang={lang} start={start} />
+          ) : (
+            <>
+              <Lobby view={view} lang={lang} t={t} busy={busy} onStart={start} />
+              <div className="row center" style={{ marginTop: 20 }}>
+                <input
+                  style={{ maxWidth: 300 }}
+                  aria-label={lang === "en" ? "Event name" : "Nom de la soirée"}
+                  maxLength={45}
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                />
+                <button disabled={busy || !view.players.length} onClick={() => setIntro(true)}>
+                  ✦ {lang === "en" ? "Start with intro" : "Lancer avec intro"}
+                </button>
+              </div>
+            </>
+          )}
         </Shell>
       );
     case "question":
@@ -102,16 +140,32 @@ function HostLive({ lang, gameId, token, t }: { lang: Locale; gameId: string; to
       return (
         <Shell lang={lang} t={t} tag={fmt(t.host.answers, { n: view.answeredCount, t: view.players.length })}>
           {banner}
-          <Question view={view} t={t} busy={busy} serverNow={serverNow} onReveal={() => act("reveal")} onBoard={() => act("board")} />
+          <Question
+            view={view}
+            t={t}
+            busy={busy}
+            serverNow={serverNow}
+            onReveal={() => act("reveal")}
+            onBoard={() => act("board")}
+          />
         </Shell>
       );
     case "board":
       return (
         <Shell lang={lang} t={t} tag={t.host.leaderboard}>
           {banner}
-          <Board title={t.host.leaderboard} players={view.players.slice(0, 8)} showGain t={t} />
+          <Break key={view.question!.index} view={view} token={token} refresh={refresh} lang={lang} />
+          {(!view.interlude || view.interlude.closed) && (
+            <Board
+              title={t.host.leaderboard}
+              players={view.players.slice(0, 8)}
+              showGain
+              showStreak={!view.wagerRound}
+              t={t}
+            />
+          )}
           <div className="row center" style={{ marginTop: 26 }}>
-            <button disabled={busy} onClick={() => act("next")}>
+            <button disabled={busy || (!!view.interlude && !view.interlude.closed)} onClick={() => act("next")}>
               {view.question && view.question.index + 1 >= view.total ? t.host.seePodium : t.host.nextQuestion}
             </button>
           </div>
@@ -121,7 +175,9 @@ function HostLive({ lang, gameId, token, t }: { lang: Locale; gameId: string; to
       return (
         <Shell lang={lang} t={t} tag={t.host.ended}>
           {banner}
-          <Podium players={view.players} t={t} />
+          <h2>{t.host.finalPodium}</h2>
+          <Finale key={gameId} game={gameId} token={token} lang={lang} players={view.players} />
+
           {view.status === "ended" && !view.nextGameId && (
             <div className="row center" style={{ marginTop: 26 }}>
               <button disabled={busy} onClick={() => act("replay")}>
@@ -129,6 +185,9 @@ function HostLive({ lang, gameId, token, t }: { lang: Locale; gameId: string; to
               </button>
             </div>
           )}
+          <div style={{ marginTop: 32 }}>
+            <Board players={view.players.filter((p) => p.rank > 3)} offset={3} t={t} />
+          </div>
         </Shell>
       );
   }
@@ -143,7 +202,19 @@ function Shell({ lang, t, tag, children }: { lang: Locale; t: T; tag: string; ch
   );
 }
 
-function Lobby({ view, lang, t, busy, onStart }: { view: HostView; lang: Locale; t: T; busy: boolean; onStart: () => void }) {
+function Lobby({
+  view,
+  lang,
+  t,
+  busy,
+  onStart,
+}: {
+  view: HostView;
+  lang: Locale;
+  t: T;
+  busy: boolean;
+  onStart: () => void;
+}) {
   const joinUrl = `${location.origin}/${lang}/play/${view.pin}`;
   const [qr, setQr] = useState("");
   const [copied, setCopied] = useState<string | null>(null);
@@ -165,9 +236,7 @@ function Lobby({ view, lang, t, busy, onStart }: { view: HostView; lang: Locale;
         <p className={`${s.link} mute`}>{joinUrl}</p>
         <button
           className="ghost small"
-          onClick={() =>
-            copyText(joinUrl).then((ok) => setCopied(ok ? t.host.copied : t.host.copyFailed))
-          }
+          onClick={() => copyText(joinUrl).then((ok) => setCopied(ok ? t.host.copied : t.host.copyFailed))}
         >
           {copied ?? t.host.copyLink}
         </button>
@@ -251,7 +320,21 @@ function Question({
   );
 }
 
-function Board({ title, players, showGain, offset = 0, t }: { title?: string; players: RankedPlayer[]; showGain?: boolean; offset?: number; t: T }) {
+function Board({
+  title,
+  players,
+  showGain,
+  showStreak = true,
+  offset = 0,
+  t,
+}: {
+  title?: string;
+  players: RankedPlayer[];
+  showGain?: boolean;
+  showStreak?: boolean;
+  offset?: number;
+  t: T;
+}) {
   return (
     <div className={s.board}>
       {title && <h2>{title}</h2>}
@@ -259,9 +342,11 @@ function Board({ title, players, showGain, offset = 0, t }: { title?: string; pl
         <div key={p.id} className={s.brow} style={{ animationDelay: `${(i + offset) * 0.07}s` }}>
           <span className={s.rank}>{p.rank}</span>
           {p.name}
-          {showGain && p.lastPoints > 0 && (
+          {showGain && p.lastPoints !== 0 && (
             <span className={s.gain}>
-              +{p.lastPoints}{p.streak && p.streak >= 2 ? ` 🔥×${p.streak}` : ""}
+              {p.lastPoints > 0 ? "+" : ""}
+              {p.lastPoints}
+              {showStreak && p.lastPoints > 0 && p.streak && p.streak >= 2 ? ` 🔥×${p.streak}` : ""}
             </span>
           )}
           <span className={s.score}>
@@ -269,31 +354,6 @@ function Board({ title, players, showGain, offset = 0, t }: { title?: string; pl
           </span>
         </div>
       ))}
-    </div>
-  );
-}
-
-function Podium({ players, t }: { players: RankedPlayer[]; t: T }) {
-  // Second, first, third, like a real podium.
-  const order = [1, 0, 2];
-  const heights = [180, 240, 140];
-  const colors = ["var(--p)", "var(--y)", "var(--b)"];
-  const delays = [0.6, 1.2, 0];
-  return (
-    <div className={s.board}>
-      <h2>{t.host.finalPodium}</h2>
-      <div className={s.podium}>
-        {order.map((i, k) =>
-          players[i] ? (
-            <div key={players[i].id} style={{ height: heights[k], background: colors[k], animationDelay: `${delays[k]}s` }}>
-              <em>{players[i].name}</em>
-              {players[i].score} {t.host.pts}
-              <div className={s.place}>{players[i].rank}</div>
-            </div>
-          ) : null,
-        )}
-      </div>
-      <Board players={players.slice(3, 20)} offset={3} t={t} />
     </div>
   );
 }

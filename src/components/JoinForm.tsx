@@ -5,12 +5,14 @@ import { useEffect, useRef, useState } from "react";
 import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/get-dictionary";
 import { api, ApiError } from "@/lib/client/api";
+import { avatars } from "@/lib/game/party";
 import { store } from "@/lib/client/store";
 
 export function JoinForm({ lang, t, initialPin }: { lang: Locale; t: Dictionary["join"]; initialPin?: string }) {
   const router = useRouter();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [avatar, setAvatar] = useState("");
   const pinRef = useRef<HTMLInputElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
 
@@ -32,17 +34,24 @@ export function JoinForm({ lang, t, initialPin }: { lang: Locale; t: Dictionary[
     if (pin.length !== 6) return setMessage(t.errPin);
     if (!name) return setMessage(t.errName);
 
+    if (avatar && name.length + avatar.length > 16) return setMessage(t.errName);
     store.setNickname(name);
     setBusy(true);
     setMessage(t.connecting);
     try {
-      const { gameId, playerToken } = await api.join(pin, name);
+      const { gameId, playerToken } = await api.join(pin, avatar + name);
       store.setPlayerToken(gameId, playerToken);
       router.push(`/${lang}/game/${gameId}`);
     } catch (err) {
       const code = err instanceof ApiError ? err.code : "";
       setMessage(
-        code === "game_not_found" ? t.errNotFound : code === "game_full" ? t.errFull : code === "invalid_name" ? t.errName : t.errGeneric,
+        code === "game_not_found"
+          ? t.errNotFound
+          : code === "game_full"
+            ? t.errFull
+            : code === "invalid_name"
+              ? t.errName
+              : t.errGeneric,
       );
       setBusy(false);
     }
@@ -70,7 +79,29 @@ export function JoinForm({ lang, t, initialPin }: { lang: Locale; t: Dictionary[
       <label className="l" htmlFor="i-name">
         {t.nameLabel}
       </label>
-      <input id="i-name" ref={nameRef} maxLength={16} autoComplete="nickname" placeholder={t.namePlaceholder} />
+      <input
+        id="i-name"
+        ref={nameRef}
+        maxLength={16 - avatar.length}
+        autoComplete="nickname"
+        placeholder={t.namePlaceholder}
+      />
+      <div className="row center" style={{ gap: 5, marginTop: 12 }}>
+        {avatars.map((a) => (
+          <button
+            type="button"
+            className={avatar === a ? "small" : "small ghost"}
+            style={{ padding: "0 7px" }}
+            aria-pressed={avatar === a}
+            key={a}
+            onClick={() => {
+              setAvatar(avatar === a ? "" : a);
+            }}
+          >
+            {a}
+          </button>
+        ))}
+      </div>
       <button style={{ width: "100%", marginTop: 20 }} disabled={busy}>
         {t.submit}
       </button>

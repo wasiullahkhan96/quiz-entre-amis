@@ -1,8 +1,8 @@
 import "server-only";
 import { AppError, badRequest, conflict, notFound, UNIQUE_VIOLATION } from "@/lib/errors";
-import { type Question, quizSchema } from "@/lib/quiz";
+import { quizSchema } from "@/lib/quiz";
 import { authorizeQuiz, imageUrl, isUuid } from "@/lib/quizzes";
-import { rankPlayers } from "@/lib/rank";
+import { breakView, partyFor, recap, standings, stakes, type Party, type Snapshot, type Answer } from "./party";
 import { db } from "@/lib/supabase/server";
 import { hashToken, newPin, newToken, tokenMatches } from "@/lib/tokens";
 import type { Database } from "@/lib/database.types";
@@ -72,6 +72,8 @@ export async function joinGame(pin: string, rawName: string) {
  */
 export async function hostAction(gameId: string, hostToken: string, action: HostAction, index: number) {
   const game = await authorizeHost(gameId, hostToken);
+  const pause = breakView(partyFor(questionsOf(game)[index], gameId));
+  if (action === "next" && pause && !pause.closed) throw conflict("round_open");
   if (game.question_index !== index) throw conflict("stale_state");
 
   switch (action) {
@@ -119,15 +121,13 @@ export async function hostView(gameId: string, hostToken: string): Promise<HostV
   await authorizeHost(gameId, hostToken);
   const serverNow = await sync(gameId);
   const game = await loadGame(gameId);
-  const [players, answers] = await Promise.all([
-    loadPlayers(gameId),
-    loadAnswers(gameId, game.question_index),
-  ]);
+  const [players, answers] = await Promise.all([loadPlayers(game), loadAnswers(gameId, game.question_index)]);
 
   const q = currentQuestion(game);
   const revealed = game.status === "reveal" || game.status === "board";
   return {
     role: "host",
+    interlude: game.status === "board" ? breakView(partyFor(q ?? undefined, gameId)) : undefined,
     gameId,
     pin: game.pin,
     locale: game.locale as HostView["locale"],
@@ -136,6 +136,7 @@ export async function hostView(gameId: string, hostToken: string): Promise<HostV
     serverNow,
     total: questionsOf(game).length,
     players,
+    wagerRound: !!finalRisk(game),
     answeredCount: answers.length,
     question: q && {
       index: game.question_index,
@@ -169,13 +170,15 @@ export async function playerView(gameId: string, playerToken: string): Promise<P
   const player = await authorizePlayer(gameId, playerToken);
   const serverNow = await sync(gameId);
   const game = await loadGame(gameId);
-  const [players, mine] = await Promise.all([loadPlayers(gameId), loadMyAnswer(player.id, game.question_index)]);
+  const [players, mine] = await Promise.all([loadPlayers(game), loadMyAnswer(player.id, game.question_index)]);
 
   const me = players.find((p) => p.id === player.id)!;
   const q = currentQuestion(game);
   const revealed = game.status === "reveal" || game.status === "board";
   return {
     role: "player",
+    interlude: game.status === "board" ? breakView(partyFor(q ?? undefined, gameId), player.id) : undefined,
+    wagered: finalRisk(game)?.ballots[player.id] !== undefined,
     gameId,
     status: game.status as GameStatus,
     version: game.version,
@@ -193,9 +196,7 @@ export async function playerView(gameId: string, playerToken: string): Promise<P
       myChoice: mine?.choice ?? null,
     },
     result:
-      q && revealed
-        ? { answered: !!mine, correct: !!mine?.correct, points: me.lastPoints, correctChoice: q.c }
-        : null,
+      q && revealed ? { answered: !!mine, correct: !!mine?.correct, points: me.lastPoints, correctChoice: q.c } : null,
     nextGameId: game.next_game_id,
   };
 }
@@ -229,17 +230,24 @@ async function loadGame(gameId: string): Promise<GameRow> {
   return data;
 }
 
-async function loadPlayers(gameId: string): Promise<RankedPlayer[]> {
-  const { data, error } = await db().from("players").select("id, name, score, last_points, streak").eq("game_id", gameId);
+async function loadPlayers(game: GameRow): Promise<RankedPlayer[]> {
+  const gameId = game.id;
+  const { data, error } = await db()
+    .from("players")
+    .select("id, name, score, last_points, streak")
+    .eq("game_id", gameId);
   if (error) throw error;
   const showStreak = process.env.DISABLE_STREAK_DISPLAY !== "1";
-  return rankPlayers(data.map((p) => ({
-    id: p.id,
-    name: p.name,
-    score: p.score,
-    lastPoints: p.last_points,
-    streak: showStreak ? p.streak : undefined,
-  })));
+  return standings(
+    data.map((p) => ({
+      id: p.id,
+      name: p.name,
+      score: p.score,
+      lastPoints: p.last_points,
+      streak: showStreak ? p.streak : undefined,
+    })),
+    finalRisk(game),
+  );
 }
 
 async function loadAnswers(gameId: string, index: number) {
@@ -261,14 +269,14 @@ async function loadMyAnswer(playerId: string, index: number) {
   return data;
 }
 
-const questionsOf = (game: GameRow) => game.questions as Question[];
+const questionsOf = (game: GameRow) => game.questions as Snapshot[];
 
-function currentQuestion(game: GameRow): Question | null {
+function currentQuestion(game: GameRow): Snapshot | null {
   if (!["question", "reveal", "board"].includes(game.status)) return null;
   return questionsOf(game)[game.question_index] ?? null;
 }
 
-const deadlineOf = (game: GameRow, q: Question) => new Date(game.question_started_at!).getTime() + q.t * 1000;
+const deadlineOf = (game: GameRow, q: Snapshot) => new Date(game.question_started_at!).getTime() + q.t * 1000;
 
 /** Reveals an expired question and returns the database clock (ms). */
 async function sync(gameId: string): Promise<number> {
@@ -299,4 +307,88 @@ async function withFreshPin<T>(
     return data;
   }
   throw new AppError(503, "no_free_pin");
+}
+
+function finalRisk(game: GameRow) {
+  const qs = questionsOf(game);
+  if (game.status === "ended" || (game.question_index === qs.length - 1 && ["board", "reveal"].includes(game.status)))
+    return partyFor(qs.at(-2), game.id)?.risk;
+}
+
+// Breaks only run on the board. A version guard protects transitions, and
+// a separate revision serializes private wagers without broadcasting each choice.
+export async function intermission(
+  gameId: string,
+  token: string,
+  index: number,
+  action: "risk" | "close" | "pick",
+  choice: number,
+) {
+  const player = action === "pick" ? await authorizePlayer(gameId, token) : null;
+  if (!player) await authorizeHost(gameId, token);
+  for (let attempt = 0; attempt < 45; attempt++) {
+    const game = await loadGame(gameId);
+    if (game.status !== "board" || game.question_index !== index) throw conflict("stale_state");
+    const qs = questionsOf(game);
+    const q = qs[index];
+    const old = q.party?.revision;
+    const party: Party = partyFor(q, gameId) ?? { gameId, revision: 0 };
+    const active = party.risk;
+    if (action === "pick" && player) {
+      if (!active || active.closed || !Number.isInteger(choice) || choice < 0 || choice >= active.options.length)
+        throw conflict("invalid_pick");
+      if (active.ballots[player.id] !== undefined) throw conflict("duplicate");
+      active.ballots[player.id] = choice;
+    } else if (action === "close") {
+      if (!active || active.closed) throw conflict("closed");
+      active.closed = true;
+    } else {
+      if (active || action !== "risk") throw conflict("round_open");
+      if (index !== qs.length - 2) throw conflict("not_final");
+      party.risk = {
+        options: stakes.map((n) => n + "%"),
+        closed: false,
+        ballots: {},
+      };
+    }
+    party.revision = (old ?? 0) + 1;
+    q.party = party;
+    const path = "questions->" + index + "->party->>revision";
+    const update = db()
+      .from("games")
+      .update({ questions: qs, version: game.version + (player ? 0 : 1) })
+      .eq("id", gameId)
+      .eq("version", game.version)
+      .eq("status", "board");
+    const { data, error } = await (old === undefined ? update.is(path, null) : update.eq(path, String(old))).select(
+      "id",
+    );
+    if (error) throw error;
+    if (data.length) return { ok: true };
+    await new Promise((resolve) => setTimeout(resolve, Math.random() * Math.min(300, 25 * (attempt + 1))));
+  }
+  throw conflict("busy");
+}
+
+export async function gameRecap(gameId: string, token: string, host: boolean) {
+  const me = host ? null : await authorizePlayer(gameId, token);
+  const game = host ? await authorizeHost(gameId, token) : await loadGame(gameId);
+  if (game.status !== "ended") throw conflict("not_finished");
+  const answers: Answer[] = [];
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await db()
+      .from("answers")
+      .select("player_id,question_index,correct,points,answered_at")
+      .eq("game_id", gameId)
+      .order("question_index")
+      .order("player_id")
+      .range(offset, offset + 499);
+    if (error) throw error;
+    answers.push(...data);
+    if (data.length < 500) break;
+  }
+  const result = recap(await loadPlayers(game), answers);
+  if (!me) return result.awards;
+  const s = result.stats.find((s) => s.id === me.id)!;
+  return { best: s.best, correct: s.correct };
 }

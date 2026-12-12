@@ -2,6 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { Reactions } from "@/components/party/Reactions";
+import { Card, Trophy } from "@/components/party/Card";
+import { Break } from "@/components/party/Break";
 import { COLORS, KEYS } from "@/components/answerStyle";
 import { StatusCard } from "@/components/StatusCard";
 import { TopBar } from "@/components/TopBar";
@@ -68,7 +71,12 @@ function PlayerLive({ lang, gameId, token, t }: { lang: Locale; gameId: string; 
   const q = view.question;
   const r = view.result;
 
-  if (view.nextGameId) return <Screen lang={lang} t={t} tag={tag}>{stamp("var(--g)", t.player.rematch)}</Screen>;
+  if (view.nextGameId)
+    return (
+      <Screen lang={lang} t={t} tag={tag}>
+        {stamp("var(--g)", t.player.rematch)}
+      </Screen>
+    );
 
   if (view.status === "question" && q) {
     const sent = q.myChoice !== null || pending?.index === q.index;
@@ -83,6 +91,13 @@ function PlayerLive({ lang, gameId, token, t }: { lang: Locale; gameId: string; 
     );
   }
 
+  if (view.status === "board" && view.interlude)
+    return (
+      <Screen lang={lang} t={t} tag={tag} banner={banner}>
+        <Break key={view.question!.index} view={view} token={token} lang={lang} refresh={refresh} />
+        <Reactions game={gameId} />
+      </Screen>
+    );
   if ((view.status === "reveal" || view.status === "board") && r) {
     const rank = ordinal(view.me.rank, lang);
     const body =
@@ -96,7 +111,14 @@ function PlayerLive({ lang, gameId, token, t }: { lang: Locale; gameId: string; 
     return (
       <Screen lang={lang} t={t} tag={tag} banner={banner}>
         {body}
-        {view.status === "reveal" && r.correct && view.me.streak && view.me.streak >= 2 ? (
+        {view.wagered && (
+          <strong style={{ textAlign: "center" }}>
+            {lang === "en" ? "Final wager" : "Mise finale"} · {r.points > 0 ? "+" : ""}
+            {r.points} pts
+          </strong>
+        )}
+        <Reactions game={gameId} />
+        {view.status === "reveal" && r.correct && !view.wagered && view.me.streak && view.me.streak >= 2 ? (
           <p className="tag" style={{ alignSelf: "center", textAlign: "center", background: "var(--y)" }}>
             🔥 {fmt(t.player.combo, { n: view.me.streak })}
           </p>
@@ -109,10 +131,13 @@ function PlayerLive({ lang, gameId, token, t }: { lang: Locale; gameId: string; 
     const won = view.me.rank === 1 && view.me.score > 0;
     return (
       <Screen lang={lang} t={t} tag={tag} banner={banner}>
+        {won && <Trophy />}
         {message(
           stamp("var(--y)", won ? t.player.victory : t.player.finished, ordinal(view.me.rank, lang)),
           fmt(t.player.points, { n: view.me.score }),
         )}
+        {view.status === "ended" && <Card view={view} token={token} lang={lang} />}
+        <Reactions game={gameId} />
       </Screen>
     );
   }
@@ -120,6 +145,7 @@ function PlayerLive({ lang, gameId, token, t }: { lang: Locale; gameId: string; 
   return (
     <Screen lang={lang} t={t} tag={tag} banner={banner}>
       {message(stamp("var(--g)", t.player.youreIn), t.player.startsSoon)}
+      <Reactions game={gameId} />
     </Screen>
   );
 }

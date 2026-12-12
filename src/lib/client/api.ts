@@ -34,9 +34,16 @@ async function call<T>(method: string, path: string, opts: { token?: string; jso
 export type EditableQuiz = QuizInput & { id: string; updatedAt: string; imageUrls: Record<string, string> };
 
 export const api = {
+  party: (game: string, token: string, index: number, action: "risk" | "close" | "pick", choice?: number) =>
+    call("POST", "/games/" + game + "/party", { token, json: { index, action, choice } }),
+  awards: (game: string, token: string) =>
+    call<import("../game/party").Awards>("GET", "/games/" + game + "/party?host", { token }),
+  stats: (game: string, token: string) =>
+    call<{ correct: number; best: number }>("GET", "/games/" + game + "/party", { token }),
   createQuiz: (locale: string) => call<{ id: string; editToken: string }>("POST", "/quizzes", { json: { locale } }),
   getQuiz: (id: string, token: string) => call<EditableQuiz>("GET", `/quizzes/${id}`, { token }),
-  saveQuiz: (id: string, token: string, quiz: QuizInput) => call<EditableQuiz>("PUT", `/quizzes/${id}`, { token, json: quiz }),
+  saveQuiz: (id: string, token: string, quiz: QuizInput) =>
+    call<EditableQuiz>("PUT", `/quizzes/${id}`, { token, json: quiz }),
   uploadImage: (id: string, token: string, file: Blob) => {
     const form = new FormData();
     form.set("file", file, "image.jpg");

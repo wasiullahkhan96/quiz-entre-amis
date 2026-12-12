@@ -14,6 +14,7 @@ export type RankedPlayer = {
 };
 
 type Clock = {
+  interlude?: import("./party").BreakView;
   /** Database clock when the view was built (ms since epoch); align countdowns with it. */
   serverNow: number;
 };
@@ -41,6 +42,7 @@ export type HostView = Clock & {
   version: number;
   total: number;
   players: RankedPlayer[];
+  wagerRound?: boolean;
   answeredCount: number;
   question: HostQuestion | null;
   nextGameId: string | null;
@@ -72,6 +74,7 @@ export type PlayerView = Clock & {
   total: number;
   me: RankedPlayer;
   playerCount: number;
+  wagered?: boolean;
   question: PlayerQuestion | null;
   /** Set during the reveal and the leaderboard for the question just played. */
   result: PlayerResult | null;

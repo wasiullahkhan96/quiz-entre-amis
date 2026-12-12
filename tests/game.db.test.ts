@@ -1,5 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { hostAction, hostView, joinGame, playerView, startGame, submitAnswer } from "@/lib/game/service";
+import {
+  gameRecap,
+  intermission,
+  hostAction,
+  hostView,
+  joinGame,
+  playerView,
+  startGame,
+  submitAnswer,
+} from "@/lib/game/service";
 import type { Question } from "@/lib/quiz";
 import { createQuiz, getQuiz, quizResults, saveQuiz } from "@/lib/quizzes";
 import { db } from "@/lib/supabase/server";
@@ -23,7 +32,11 @@ async function newQuiz() {
   return quiz;
 }
 
-const code = (p: Promise<unknown>) => p.then(() => "resolved", (e) => e.code as string);
+const code = (p: Promise<unknown>) =>
+  p.then(
+    () => "resolved",
+    (e) => e.code as string,
+  );
 
 describe("quizzes", () => {
   it("creates a quiz with sample questions that only the edit token opens", async () => {
@@ -193,4 +206,42 @@ describe("a full game", () => {
     expect(await code(host("replay", 3))).toBe("already_replayed");
     expect(await quizResults(quiz.id, quiz.editToken)).toHaveLength(1);
   });
+});
+
+it("keeps wagers private, settles final stakes once, and isolates the next game", async () => {
+  const quiz = await newQuiz();
+  const { gameId: id, hostToken: h, pin } = await startGame(quiz.id, quiz.editToken);
+  const [a, b, c] = await Promise.all(["Ana", "Ben", "Cam"].map(async (n) => (await joinGame(pin, n)).playerToken));
+  const act = (action: Parameters<typeof hostAction>[2], i: number) => hostAction(id, h, action, i);
+  await act("start", -1);
+  for (const token of [a, b, c]) await submitAnswer(id, token, 0, 1);
+  await act("board", 0);
+  await expect(intermission(id, h, 0, "risk", -1)).rejects.toThrow();
+  await act("next", 0);
+  for (const token of [a, b, c]) await submitAnswer(id, token, 1, 0);
+  const board = await act("board", 1);
+  await intermission(id, h, 1, "risk", -1);
+  for (const t of [a, b]) await intermission(id, t, 1, "pick", 2);
+  expect((await playerView(id, b)).interlude).toMatchObject({ count: 2, mine: 2, closed: false });
+  expect((await hostView(id, h)).interlude?.totals).toBeUndefined();
+  await expect(intermission(id, b, 1, "pick", 0)).rejects.toThrow();
+  await expect(act("next", 1)).rejects.toThrow();
+  await intermission(id, h, 1, "close", -1);
+  await act("next", 1);
+  await submitAnswer(id, a, 2, 1);
+  await submitAnswer(id, b, 2, 0);
+  await submitAnswer(id, c, 2, 1);
+  const score = (n: string) => board.players.find((p) => p.name === n)!.score;
+  expect((await playerView(id, a)).me.score).toBe(score("Ana") * 2);
+  expect((await playerView(id, b)).me.score).toBe(0);
+  expect((await playerView(id, c)).me.score).toBeGreaterThan(score("Cam"));
+  const end = await act("next", 2);
+  expect((await quizResults(quiz.id, quiz.editToken))[0].players).toEqual(
+    end.players.map(({ name, score, rank }) => ({ name, score, rank })),
+  );
+  await expect(gameRecap(id, b, true)).rejects.toThrow();
+  expect(await gameRecap(id, a, false)).toEqual({ correct: 3, best: 3 });
+  const replay = await act("replay", 3);
+  expect(replay.players.every((p) => !p.score)).toBe(true);
+  expect(replay.interlude).toBeUndefined();
 });

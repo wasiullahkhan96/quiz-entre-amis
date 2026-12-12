@@ -1,0 +1,224 @@
+.stage,
+.finale {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  text-align: center;
+  background: #201933;
+  color: #fff6e8;
+  border: var(--line);
+  border-radius: 26px;
+  padding: 24px;
+  box-shadow: var(--sh);
+}
+.stage {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  align-items: center;
+  border: 0;
+  border-radius: 0;
+  overflow: auto;
+}
+.rays,
+.finale:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(circle at center, #56318880, transparent 70%),
+    repeating-conic-gradient(from 6deg, #fff1 0 9deg, transparent 9deg 18deg);
+}
+.marquee {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  max-width: 980px;
+}
+.marquee b {
+  padding: 5px 13px;
+  border: 2px solid;
+  border-radius: 30px;
+  color: var(--g);
+  animation: enter 0.8s backwards;
+}
+.marquee b:nth-child(3n) {
+  color: var(--p);
+  animation-delay: 0.3s;
+}
+.marquee b:nth-child(3n + 1) {
+  color: var(--y);
+  animation-delay: 0.15s;
+}
+.hero {
+  width: 100%;
+  margin: 16px auto;
+  overflow-wrap: anywhere;
+}
+.hero p,
+.award strong {
+  color: var(--y);
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.hero h1,
+.award h2 {
+  color: var(--g);
+  text-shadow: 4px 5px #8d47bd;
+  transform: rotate(-3deg);
+  font-size: clamp(42px, 8vw, 130px);
+  margin: 30px auto;
+  animation: enter 0.45s;
+}
+.hero .count {
+  font-size: clamp(90px, 18vh, 210px);
+  line-height: 0.8;
+}
+.steps {
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  gap: 2%;
+  margin: 16px auto 28px;
+}
+.step {
+  width: 30%;
+  font-weight: 900;
+  animation: enter 0.6s backwards;
+  overflow-wrap: anywhere;
+}
+.step span,
+.icon {
+  display: block;
+  font-size: clamp(44px, 6vw, 82px);
+}
+.step b {
+  display: block;
+  font-size: clamp(16px, 2.4vw, 36px);
+}
+.step div {
+  font-size: 34px;
+  color: var(--ink);
+  border-radius: 16px 16px 0 0;
+  margin-top: 12px;
+}
+.award {
+  animation: enter 0.5s;
+  overflow-wrap: anywhere;
+}
+.award h2 {
+  font-size: clamp(30px, 5vw, 68px);
+}
+.trophy {
+  text-align: center;
+  font-size: min(18vh, 140px);
+  animation: enter 0.85s;
+}
+.break {
+  text-align: center;
+  max-width: 720px;
+  margin: 12px auto 22px;
+}
+.break h2 {
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+  font-size: clamp(23px, 3vw, 34px);
+}
+.break button {
+  margin: 6px auto;
+}
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+  max-height: 46dvh;
+  overflow: auto;
+  padding: 8px;
+}
+.choices button,
+.choices b {
+  width: 100%;
+  overflow-wrap: anywhere;
+  padding: 10px;
+  border: var(--line);
+  border-radius: 14px;
+}
+.sky {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 30;
+}
+.sky span,
+.sky i {
+  position: absolute;
+  bottom: -80px;
+  font-size: 54px;
+  animation: float 3s ease-out forwards;
+}
+.sky i {
+  top: -30px;
+  width: 10px;
+  height: 20px;
+  animation: fall 3s 1.8s linear 2 backwards;
+}
+@keyframes enter {
+  from {
+    transform: translateY(38px) scale(0.6) rotate(-8deg);
+    opacity: 0;
+  }
+}
+@keyframes float {
+  to {
+    transform: translate(24px, -105vh) rotate(25deg);
+    opacity: 0;
+  }
+}
+@keyframes fall {
+  to {
+    transform: translate(4vw, 110vh) rotate(800deg);
+  }
+}
+@media (max-width: 600px) {
+  .finale {
+    padding: 14px 6px;
+  }
+  .stage {
+    padding: 10px;
+  }
+  .marquee {
+    gap: 4px;
+    font-size: 13px;
+  }
+  .marquee b {
+    padding: 3px 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .step,
+  .award,
+  .hero h1,
+  .marquee b,
+  .trophy {
+    animation: none;
+  }
+  .sky i {
+    display: none;
+  }
+  .sky span {
+    bottom: 15%;
+    animation: fade 2s forwards;
+  }
+}
+@keyframes fade {
+  to {
+    opacity: 0;
+  }
+}
