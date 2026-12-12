@@ -52,7 +52,6 @@ export async function saveQuiz(id: string, editToken: string, input: unknown): P
   if (!parsed.success) throw new AppError(422, "invalid_quiz", parsed.error.issues[0]?.message);
   if (parsed.data.questions.some((q) => q.img && !q.img.startsWith(`${id}/`))) throw badRequest("foreign_image");
 
-  if (parsed.data.questions.some((q) => q.audio && !q.audio.startsWith(id + "/"))) throw badRequest("foreign_audio");
   const { data, error } = await db()
     .from("quizzes")
     .update({ title: parsed.data.title, locale: parsed.data.locale, questions: parsed.data.questions })

@@ -40,17 +40,6 @@ export const api = {
     call<import("../game/party").Awards>("GET", "/games/" + game + "/party?host", { token }),
   stats: (game: string, token: string) =>
     call<{ correct: number; best: number }>("GET", "/games/" + game + "/party", { token }),
-  uploadAudio: (id: string, token: string, file: File) => {
-    const form = new FormData();
-    form.set("file", file);
-    return call<{ path: string }>("POST", "/quizzes/" + id + "/audio", { token, form });
-  },
-  clip: (path: string, token: string, game?: string) =>
-    call<{ url: string }>(
-      "GET",
-      "/quizzes/" + path.split("/")[0] + "/audio?" + new URLSearchParams(game ? { game } : { path }),
-      { token },
-    ),
   createQuiz: (locale: string) => call<{ id: string; editToken: string }>("POST", "/quizzes", { json: { locale } }),
   getQuiz: (id: string, token: string) => call<EditableQuiz>("GET", `/quizzes/${id}`, { token }),
   saveQuiz: (id: string, token: string, quiz: QuizInput) =>

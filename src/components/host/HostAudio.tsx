@@ -30,13 +30,12 @@ const cues = {
 type Props = {
   status: GameStatus;
   intro: boolean;
-  song: boolean;
   deadline?: number;
   serverNow: () => number;
   t: Dictionary["host"];
 };
 
-export function HostAudio({ status, deadline, serverNow, t, intro, song }: Props) {
+export function HostAudio({ status, deadline, serverNow, t, intro }: Props) {
   const context = useRef<AudioContext | null>(null);
   const [music, setMusic] = useState(false);
   const [effects, setEffects] = useState(false);
@@ -77,7 +76,7 @@ export function HostAudio({ status, deadline, serverNow, t, intro, song }: Props
 
   useEffect(() => {
     const ctx = context.current;
-    if (!ctx || !music || song || status === "ended" || status === "abandoned") return;
+    if (!ctx || !music || status === "ended" || status === "abandoned") return;
     let beat = 0;
     const play = () => {
       if (document.hidden || (deadline && deadline - serverNow() <= 5000)) return;
@@ -89,7 +88,7 @@ export function HostAudio({ status, deadline, serverNow, t, intro, song }: Props
     play();
     const timer = setInterval(play, intro ? 180 : status === "question" ? 260 : 340);
     return () => clearInterval(timer);
-  }, [music, status, deadline, serverNow, intro, song]);
+  }, [music, status, deadline, serverNow, intro]);
 
   useEffect(() => {
     const ctx = context.current;

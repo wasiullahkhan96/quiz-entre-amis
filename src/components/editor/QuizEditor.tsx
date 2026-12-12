@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Clip } from "@/components/party/Clip";
 import { COLORS, KEYS } from "@/components/answerStyle";
 import type { Locale } from "@/i18n/config";
 import { fmt } from "@/i18n/format";
@@ -136,8 +135,6 @@ export function QuizEditor({ lang, quiz, token, t }: { lang: Locale; quiz: Edita
   };
 
   const host = async () => {
-    if (questions.some((q) => q.kind === "song" && !q.audio))
-      return setNote(lang === "en" ? "Add a clip to each song round." : "Ajoute un extrait à chaque manche musicale.");
     if (problem) return setNote(e.fixFirst);
     setHosting(true);
     if (dirty && !(await save())) return setHosting(false);
@@ -211,59 +208,6 @@ export function QuizEditor({ lang, quiz, token, t }: { lang: Locale; quiz: Edita
             onChange={(ev) => editQ(i, { q: ev.target.value })}
           />
 
-          <select
-            aria-label={lang === "en" ? "Round type" : "Type de manche"}
-            value={q.kind ?? ""}
-            onChange={(ev) => editQ(i, { kind: (ev.target.value || undefined) as Question["kind"] })}
-          >
-            <option value="">{lang === "en" ? "Classic" : "Classique"}</option>
-            <option value="person">
-              {lang === "en"
-                ? "Guess the person · add a photo or fact and names"
-                : "Qui est-ce ? · ajoute une photo ou un indice et des noms"}
-            </option>
-            <option value="song">{lang === "en" ? "Guess the song" : "Devine la chanson"}</option>
-          </select>
-          {q.kind === "song" && (
-            <div className={s.image}>
-              {q.audio ? (
-                <>
-                  <Clip path={q.audio} token={token} lang={lang} />
-                  <button className="small ghost" onClick={() => editQ(i, { audio: undefined })}>
-                    ×
-                  </button>
-                </>
-              ) : (
-                <label className={s.upload}>
-                  {uploading === q.key ? e.uploading : "♫ MP3 / WAV / M4A · 3 MB"}
-                  <input
-                    type="file"
-                    accept="audio/mpeg,audio/mp4,audio/wav,audio/x-wav"
-                    disabled={!!uploading}
-                    onChange={async (ev) => {
-                      const file = ev.target.files?.[0];
-                      if (!file) return;
-                      ev.target.value = "";
-                      setUploading(q.key);
-                      try {
-                        if (file.size > 3000000) throw Error();
-                        const { path } = await api.uploadAudio(quiz.id, token, file);
-                        edit((qs) => qs.map((item) => (item.key === q.key ? { ...item, audio: path } : item)));
-                      } catch {
-                        setNote(
-                          lang === "en"
-                            ? "Clip upload failed. Try an MP3 under 3 MB."
-                            : "Échec de l’envoi. Essaie un MP3 de moins de 3 Mo.",
-                        );
-                      } finally {
-                        setUploading(null);
-                      }
-                    }}
-                  />
-                </label>
-              )}
-            </div>
-          )}
           <div className={s.image}>
             {q.img ? (
               <>
@@ -355,7 +299,9 @@ export function QuizEditor({ lang, quiz, token, t }: { lang: Locale; quiz: Edita
       <div className="row center" style={{ marginTop: 20 }}>
         <button
           className="ghost small"
-          onClick={() => copyText(editLink(location.origin, lang, quiz.id, token)).then(setCopied)}
+          onClick={() =>
+            copyText(editLink(location.origin, lang, quiz.id, token)).then(setCopied)
+          }
         >
           {copied ? t.host.copied : t.quiz.copyLink}
         </button>

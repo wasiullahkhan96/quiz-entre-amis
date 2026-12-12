@@ -13,8 +13,6 @@ export const questionSchema = z
     a: z.array(z.string().trim().min(1).max(120)).min(2).max(4),
     c: z.number().int().min(0),
     t: z.union(DURATIONS.map((d) => z.literal(d))),
-    kind: z.enum(["person","song"]).optional(),
-    audio: z.string().regex(/^[0-9a-f-]{36}\/[A-Za-z0-9_-]{8,64}\.(mp3|wav|m4a)$/).optional(),
     img: z.string().regex(IMAGE_PATH).optional(),
   })
   .refine((q) => q.c < q.a.length, { message: "Correct answer must be one of the answers", path: ["c"] });

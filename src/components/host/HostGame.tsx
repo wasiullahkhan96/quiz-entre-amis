@@ -18,7 +18,6 @@ import type { HostAction, HostView, RankedPlayer } from "@/lib/game/types";
 import { Intro, Finale } from "@/components/party/Stage";
 import { Break } from "@/components/party/Break";
 import { Reactions } from "@/components/party/Reactions";
-import { Clip } from "@/components/party/Clip";
 import { HostAudio } from "./HostAudio";
 import s from "./host.module.css";
 
@@ -95,7 +94,6 @@ function HostLive({ lang, gameId, token, t }: { lang: Locale; gameId: string; to
       {process.env.NEXT_PUBLIC_DISABLE_GAME_AUDIO !== "1" && (
         <HostAudio
           intro={intro}
-          song={view.status === "question" && view.question?.kind === "song"}
           status={view.status}
           deadline={view.status === "question" ? view.question?.deadline : undefined}
           serverNow={serverNow}
@@ -142,10 +140,6 @@ function HostLive({ lang, gameId, token, t }: { lang: Locale; gameId: string; to
       return (
         <Shell lang={lang} t={t} tag={fmt(t.host.answers, { n: view.answeredCount, t: view.players.length })}>
           {banner}
-          {view.question?.kind === "song" && view.question.audio && view.status === "question" && (
-            <Clip game={gameId} path={view.question.audio} token={token} lang={lang} />
-          )}
-          {view.question?.kind === "person" && <h2>{lang === "en" ? "Guess the person" : "Qui est-ce ?"}</h2>}
           <Question
             view={view}
             t={t}

@@ -25,8 +25,6 @@ export type HostQuestion = {
   a: string[];
   t: number;
   imageUrl: string | null;
-  kind?: "person" | "song";
-  audio?: string;
   /** When answers close (ms since epoch, database clock). */
   deadline: number;
   /** Only set once the question is revealed. */
@@ -56,8 +54,6 @@ export type PlayerQuestion = {
   a: string[];
   t: number;
   imageUrl: string | null;
-  kind?: "person" | "song";
-  audio?: string;
   deadline: number;
   /** The choice this player sent, if any. */
   myChoice: number | null;

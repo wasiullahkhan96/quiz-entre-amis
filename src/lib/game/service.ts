@@ -145,8 +145,6 @@ export async function hostView(gameId: string, hostToken: string): Promise<HostV
       t: q.t,
       imageUrl: q.img ? imageUrl(q.img) : null,
       deadline: deadlineOf(game, q),
-      kind: q.kind,
-      audio: q.audio,
       correct: revealed ? q.c : null,
       counts: revealed ? q.a.map((_, j) => answers.filter((a) => a.choice === j).length) : null,
     },
@@ -195,7 +193,6 @@ export async function playerView(gameId: string, playerToken: string): Promise<P
       t: q.t,
       imageUrl: q.img ? imageUrl(q.img) : null,
       deadline: deadlineOf(game, q),
-      kind: q.kind,
       myChoice: mine?.choice ?? null,
     },
     result:
@@ -394,7 +391,4 @@ export async function gameRecap(gameId: string, token: string, host: boolean) {
   if (!me) return result.awards;
   const s = result.stats.find((s) => s.id === me.id)!;
   return { best: s.best, correct: s.correct };
-}
-export async function hostClip(gameId: string, token: string) {
-  return currentQuestion(await authorizeHost(gameId, token))?.audio;
 }

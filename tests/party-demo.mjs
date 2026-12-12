@@ -5,31 +5,6 @@ import assert from "node:assert/strict";
 import { parse } from "dotenv";
 import { readFileSync } from "node:fs";
 assert.equal(new URL(parse(readFileSync(".env.local")).NEXT_PUBLIC_SUPABASE_URL).hostname, "127.0.0.1");
-function chime() {
-  const rate = 16000,
-    frames = (rate * 3) / 2,
-    wav = Buffer.alloc(44 + frames * 2);
-  wav.write("RIFF");
-  wav.writeUInt32LE(wav.length - 8, 4);
-  wav.write("WAVEfmt ", 8);
-  wav.writeUInt32LE(16, 16);
-  wav.writeUInt16LE(1, 20);
-  wav.writeUInt16LE(1, 22);
-  wav.writeUInt32LE(rate, 24);
-  wav.writeUInt32LE(rate * 2, 28);
-  wav.writeUInt16LE(2, 32);
-  wav.writeUInt16LE(16, 34);
-  wav.write("data", 36);
-  wav.writeUInt32LE(frames * 2, 40);
-  for (let i = 0; i < frames; i++) {
-    const t = i / rate;
-    wav.writeInt16LE(
-      5000 * Math.sin(2 * Math.PI * (330 + 110 * Math.floor(t * 2)) * t) * Math.exp(-5 * (t % 0.5)),
-      44 + i * 2,
-    );
-  }
-  return { name: "chime.wav", mimeType: "audio/wav", buffer: wav };
-}
 
 const baseURL = "http://127.0.0.1:3220";
 const names =
@@ -75,17 +50,6 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await h.waitForURL(/quiz\/[a-f0-9-]{36}#key=/);
     const url = new URL(h.url());
     await h.getByLabel("Quiz name").fill("Berlin Quiz Night");
-    const q = h.getByRole("region", { name: "Question 1" });
-    await q.getByLabel("Round type").selectOption("person");
-    await q
-      .getByRole("textbox", { name: "Question 1" })
-      .fill("Who once took the U8 in the wrong direction for 12 stops?");
-    for (let i = 0; i < 4; i++) await q.getByLabel("Answer " + "ABCD"[i], { exact: true }).fill(names[i]);
-    const song = h.getByRole("region", { name: "Question 2" });
-    await song.getByLabel("Round type").selectOption("song");
-    await song.getByRole("textbox", { name: "Question 2" }).fill("How many notes can you hear?");
-    await song.locator('input[accept^="audio"]').setInputFiles(chime());
-    await h.locator("audio").waitFor();
     await see(h, "Saved");
     await click("Host a game");
     const pin = (await h.getByTestId("pin").innerText()).trim();
@@ -121,11 +85,6 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         await sleep(1300);
         await shot("intro");
       }
-      if (q === 1) {
-        await h.locator("audio[autoplay]").waitFor();
-        await h.waitForFunction(() => document.querySelector("audio[autoplay]")?.currentTime > 0);
-        console.log("clip played");
-      }
       const right = (i) => i === 0 || (i !== 29 && (i + q) % 3 !== 0);
       const correct = [1, 1, 1, 1, 2, 0, 0, 2][q];
       await all(async (p, i) => {
@@ -134,7 +93,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         });
         await button.waitFor();
         if (q === 1 && i === 29) await p.reload();
-        await sleep((q === 1 ? 1500 : 440) + ((i * 157) % 1100));
+        await sleep(440 + ((i * 157) % 1100));
         await button.click();
       });
       await all(async (p, i) => {
