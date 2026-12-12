@@ -97,6 +97,9 @@ export const fr = {
     edited: "Modifié le {date}",
   },
   host: {
+    music: "Musique",
+    effects: "Effets sonores",
+    audioError: "Audio indisponible",
     lobbyTag: "Salle d'attente",
     scan: "Scanne pour jouer",
     orCode: "ou entre le code",
@@ -119,6 +122,7 @@ export const fr = {
     ended: "Partie terminée",
   },
   player: {
+    combo: "{n} de suite · bonus de +100 inclus",
     youreIn: "Tu es dedans !",
     startsSoon: "Regarde l'écran de l'hôte, ça va commencer.",
     sent: "Réponse envoyée",

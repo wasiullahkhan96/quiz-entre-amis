@@ -115,3 +115,24 @@ test("a game page opened without a token explains what happened", async ({ page 
   await page.goto("/en/host/00000000-0000-0000-0000-000000000000");
   await expect(page.getByText("This game isn't being hosted from this browser.")).toBeVisible();
 });
+
+test("unavailable audio does not prevent the host from starting", async ({ page, browser }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "AudioContext", { value: undefined });
+  });
+  await page.goto("/fr/quiz/new");
+  await page.getByRole("button", { name: "Créer une partie" }).click();
+  const pin = (await page.getByTestId("pin").innerText()).trim();
+  const music = page.getByRole("button", { name: "Musique" });
+  await expect(music).toHaveAttribute("aria-pressed", "false");
+  await music.click();
+  await expect(page.getByText("Audio indisponible")).toBeVisible();
+
+  const player = await phone(browser);
+  await player.goto(`/fr/play/${pin}`);
+  await player.getByLabel("Ton pseudo").fill("Alice");
+  await player.getByRole("button", { name: "C'est parti" }).click();
+  await expect(player.getByText("Tu es dedans !")).toBeVisible();
+  await page.getByRole("button", { name: "Lancer le quiz" }).click();
+  await expect(player.getByRole("button", { name: /Canberra/ })).toBeVisible();
+});

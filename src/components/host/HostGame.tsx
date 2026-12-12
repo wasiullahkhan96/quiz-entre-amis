@@ -15,6 +15,7 @@ import { store } from "@/lib/client/store";
 import { useBrowserValue } from "@/lib/client/useBrowserValue";
 import { useCountdown, useLiveView } from "@/lib/client/useLiveView";
 import type { HostAction, HostView, RankedPlayer } from "@/lib/game/types";
+import { HostAudio } from "./HostAudio";
 import s from "./host.module.css";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -74,10 +75,18 @@ function HostLive({ lang, gameId, token, t }: { lang: Locale; gameId: string; to
   }
   if (!view) return <Shell lang={lang} t={t} tag={t.live.loading} />;
 
-  const banner = offline && (
-    <p className="mute" role="alert" style={{ textAlign: "center" }}>
-      {t.live.reconnecting}
-    </p>
+  const banner = (
+    <>
+      {process.env.NEXT_PUBLIC_DISABLE_GAME_AUDIO !== "1" && (
+        <HostAudio status={view.status} deadline={view.status === "question" ? view.question?.deadline : undefined}
+          serverNow={serverNow} t={t.host} />
+      )}
+      {offline && (
+        <p className="mute" role="alert" style={{ textAlign: "center" }}>
+          {t.live.reconnecting}
+        </p>
+      )}
+    </>
   );
 
   switch (view.status) {
@@ -249,7 +258,12 @@ function Board({ title, players, showGain, offset = 0, t }: { title?: string; pl
       {players.map((p, i) => (
         <div key={p.id} className={s.brow} style={{ animationDelay: `${(i + offset) * 0.07}s` }}>
           <span className={s.rank}>{p.rank}</span>
-          {p.name} {showGain && p.lastPoints > 0 && <span className={s.gain}>+{p.lastPoints}</span>}
+          {p.name}
+          {showGain && p.lastPoints > 0 && (
+            <span className={s.gain}>
+              +{p.lastPoints}{p.streak && p.streak >= 2 ? ` 🔥×${p.streak}` : ""}
+            </span>
+          )}
           <span className={s.score}>
             {p.score} <span className="sr-only">{t.host.pts}</span>
           </span>
