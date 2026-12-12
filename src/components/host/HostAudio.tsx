@@ -29,12 +29,14 @@ const cues = {
 
 type Props = {
   status: GameStatus;
+  intro: boolean;
+  song: boolean;
   deadline?: number;
   serverNow: () => number;
   t: Dictionary["host"];
 };
 
-export function HostAudio({ status, deadline, serverNow, t }: Props) {
+export function HostAudio({ status, deadline, serverNow, t, intro, song }: Props) {
   const context = useRef<AudioContext | null>(null);
   const [music, setMusic] = useState(false);
   const [effects, setEffects] = useState(false);
@@ -75,7 +77,7 @@ export function HostAudio({ status, deadline, serverNow, t }: Props) {
 
   useEffect(() => {
     const ctx = context.current;
-    if (!ctx || !music || status === "ended" || status === "abandoned") return;
+    if (!ctx || !music || song || status === "ended" || status === "abandoned") return;
     let beat = 0;
     const play = () => {
       if (document.hidden || (deadline && deadline - serverNow() <= 5000)) return;
@@ -85,13 +87,26 @@ export function HostAudio({ status, deadline, serverNow, t }: Props) {
       beat++;
     };
     play();
-    const timer = setInterval(play, status === "question" ? 260 : 340);
+    const timer = setInterval(play, intro ? 180 : status === "question" ? 260 : 340);
     return () => clearInterval(timer);
-  }, [music, status, deadline, serverNow]);
+  }, [music, status, deadline, serverNow, intro, song]);
 
   useEffect(() => {
     const ctx = context.current;
     if (!ctx || !effects) return;
+    if (intro || status === "ended") {
+      const timers = Array.from({ length: intro ? 4 : 24 }, (_, i) =>
+        setTimeout(
+          () => {
+            if (intro) note(ctx, i === 3 ? 1047 : 523, 0.35, 0.1);
+            else if (i < 20) note(ctx, 140 + i * 5, 0.1, 0.045 + i * 0.002);
+            else note(ctx, cues.ended[i - 20], 0.6, 0.1);
+          },
+          intro ? 2000 + i * 1000 : i * 130,
+        ),
+      );
+      return () => timers.forEach(clearTimeout);
+    }
     cues[status].forEach((hz, i) => note(ctx, hz, 0.32, 0.09, i * 0.105));
     if (!deadline) return;
     let previous = 6;
@@ -103,24 +118,16 @@ export function HostAudio({ status, deadline, serverNow, t }: Props) {
       }
     }, 100);
     return () => clearInterval(timer);
-  }, [effects, status, deadline, serverNow]);
+  }, [effects, status, deadline, serverNow, intro]);
 
   if (failed) return <p role="status">{t.audioError}</p>;
   return (
     <div className="row center" style={{ marginBottom: 16 }}>
-      <button
-        className={music ? "small" : "small ghost"}
-        aria-pressed={music}
-        onClick={() => toggle("music")}
-      >
+      <button className={music ? "small" : "small ghost"} aria-pressed={music} onClick={() => toggle("music")}>
         {music ? "✓ " : ""}
         {t.music}
       </button>
-      <button
-        className={effects ? "small" : "small ghost"}
-        aria-pressed={effects}
-        onClick={() => toggle("effects")}
-      >
+      <button className={effects ? "small" : "small ghost"} aria-pressed={effects} onClick={() => toggle("effects")}>
         {effects ? "✓ " : ""}
         {t.effects}
       </button>

@@ -4,7 +4,7 @@ import type { Locale } from "@/i18n/config";
 import { AppError, badRequest, notFound } from "./errors";
 import type { GameResult } from "./game/types";
 import { type Question, quizSchema, type QuizInput, SAMPLE_QUESTIONS } from "./quiz";
-import { rankPlayers } from "./rank";
+import { standings, partyFor, type Snapshot } from "./game/party";
 import { db } from "./supabase/server";
 import { hashToken, newToken, tokenMatches } from "./tokens";
 
@@ -52,6 +52,7 @@ export async function saveQuiz(id: string, editToken: string, input: unknown): P
   if (!parsed.success) throw new AppError(422, "invalid_quiz", parsed.error.issues[0]?.message);
   if (parsed.data.questions.some((q) => q.img && !q.img.startsWith(`${id}/`))) throw badRequest("foreign_image");
 
+  if (parsed.data.questions.some((q) => q.audio && !q.audio.startsWith(id + "/"))) throw badRequest("foreign_audio");
   const { data, error } = await db()
     .from("quizzes")
     .update({ title: parsed.data.title, locale: parsed.data.locale, questions: parsed.data.questions })
@@ -82,7 +83,7 @@ export async function quizResults(id: string, editToken: string, limit = 20): Pr
   await authorizeQuiz(id, editToken);
   const { data: games, error } = await db()
     .from("games")
-    .select("id, ended_at, players(id, name, score, last_points)")
+    .select("id, ended_at, questions, players(id, name, score, last_points)")
     .eq("quiz_id", id)
     .eq("status", "ended")
     .order("ended_at", { ascending: false })
@@ -92,13 +93,20 @@ export async function quizResults(id: string, editToken: string, limit = 20): Pr
   return games.map((g) => ({
     gameId: g.id,
     endedAt: g.ended_at!,
-    players: rankPlayers(g.players.map((p) => ({ id: p.id, name: p.name, score: p.score, lastPoints: p.last_points }))).map(
-      ({ name, score, rank }) => ({ name, score, rank }),
-    ),
+    players: standings(
+      g.players.map((p) => ({ id: p.id, name: p.name, score: p.score, lastPoints: p.last_points })),
+      partyFor((g.questions as Snapshot[]).at(-2), g.id)?.risk,
+    ).map(({ name, score, rank }) => ({ name, score, rank })),
   }));
 }
 
-function toEditable(row: { id: string; title: string; locale: string; questions: unknown; updated_at: string }): EditableQuiz {
+function toEditable(row: {
+  id: string;
+  title: string;
+  locale: string;
+  questions: unknown;
+  updated_at: string;
+}): EditableQuiz {
   const questions = row.questions as Question[];
   return {
     id: row.id,

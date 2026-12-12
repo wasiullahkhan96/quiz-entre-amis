@@ -34,9 +34,34 @@ async function call<T>(method: string, path: string, opts: { token?: string; jso
 export type EditableQuiz = QuizInput & { id: string; updatedAt: string; imageUrls: Record<string, string> };
 
 export const api = {
+  party: (
+    game: string,
+    token: string,
+    index: number,
+    action: "vote" | "risk" | "close" | "pick",
+    kind: "vote" | "risk",
+    choice?: number,
+    prompt?: string,
+  ) => call("POST", "/games/" + game + "/party", { token, json: { index, action, kind, choice, prompt } }),
+  awards: (game: string, token: string) =>
+    call<import("../game/party").Awards>("GET", "/games/" + game + "/party?host", { token }),
+  stats: (game: string, token: string) =>
+    call<{ correct: number; best: number }>("GET", "/games/" + game + "/party", { token }),
+  uploadAudio: (id: string, token: string, file: File) => {
+    const form = new FormData();
+    form.set("file", file);
+    return call<{ path: string }>("POST", "/quizzes/" + id + "/audio", { token, form });
+  },
+  clip: (path: string, token: string, game?: string) =>
+    call<{ url: string }>(
+      "GET",
+      "/quizzes/" + path.split("/")[0] + "/audio?" + new URLSearchParams(game ? { game } : { path }),
+      { token },
+    ),
   createQuiz: (locale: string) => call<{ id: string; editToken: string }>("POST", "/quizzes", { json: { locale } }),
   getQuiz: (id: string, token: string) => call<EditableQuiz>("GET", `/quizzes/${id}`, { token }),
-  saveQuiz: (id: string, token: string, quiz: QuizInput) => call<EditableQuiz>("PUT", `/quizzes/${id}`, { token, json: quiz }),
+  saveQuiz: (id: string, token: string, quiz: QuizInput) =>
+    call<EditableQuiz>("PUT", `/quizzes/${id}`, { token, json: quiz }),
   uploadImage: (id: string, token: string, file: Blob) => {
     const form = new FormData();
     form.set("file", file, "image.jpg");

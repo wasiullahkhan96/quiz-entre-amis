@@ -186,35 +186,3 @@
   padding: 0 8px;
   font-size: 14px;
 }
-.podium {
-  display: flex;
-  justify-content: center;
-  align-items: flex-end;
-  gap: 14px;
-  margin: 30px 0;
-}
-.podium > div {
-  width: min(170px, 30vw);
-  border: var(--line);
-  border-radius: 18px 18px 0 0;
-  box-shadow: var(--sh);
-  text-align: center;
-  padding: 16px 8px;
-  font-weight: 900;
-  animation: rise 0.9s backwards;
-}
-.podium em {
-  display: block;
-  font-style: normal;
-  font-size: clamp(16px, 2.5vw, 24px);
-  overflow-wrap: anywhere;
-}
-.place {
-  font-size: 42px;
-}
-@keyframes rise {
-  from {
-    transform: translateY(60px);
-    opacity: 0;
-  }
-}

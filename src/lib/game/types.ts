@@ -14,6 +14,7 @@ export type RankedPlayer = {
 };
 
 type Clock = {
+  interlude?: import("./party").BreakView;
   /** Database clock when the view was built (ms since epoch); align countdowns with it. */
   serverNow: number;
 };
@@ -24,6 +25,8 @@ export type HostQuestion = {
   a: string[];
   t: number;
   imageUrl: string | null;
+  kind?: "person" | "song";
+  audio?: string;
   /** When answers close (ms since epoch, database clock). */
   deadline: number;
   /** Only set once the question is revealed. */
@@ -41,6 +44,7 @@ export type HostView = Clock & {
   version: number;
   total: number;
   players: RankedPlayer[];
+  wagerRound?: boolean;
   answeredCount: number;
   question: HostQuestion | null;
   nextGameId: string | null;
@@ -52,6 +56,8 @@ export type PlayerQuestion = {
   a: string[];
   t: number;
   imageUrl: string | null;
+  kind?: "person" | "song";
+  audio?: string;
   deadline: number;
   /** The choice this player sent, if any. */
   myChoice: number | null;
@@ -72,6 +78,7 @@ export type PlayerView = Clock & {
   total: number;
   me: RankedPlayer;
   playerCount: number;
+  wagered?: boolean;
   question: PlayerQuestion | null;
   /** Set during the reveal and the leaderboard for the question just played. */
   result: PlayerResult | null;
