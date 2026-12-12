@@ -118,6 +118,14 @@ describe("joining with an avatar", () => {
     expect(state.objects.has(p.avatar_path as string)).toBe(true);
   });
 
+  it("accepts an iPhone Safari selfie with EXIF, and stores it without the EXIF", async () => {
+    const exif = seg(0xe1, [69, 120, 105, 102, 0, 0, 0x4d, 0x4d, 0, 0x2a]);
+    const res = await join(multipart({ pin: "123456", name: "Wasi" }, { bytes: jpeg(256, 256, exif), type: "image/jpeg" }), {});
+    expect(res.status).toBe(200);
+    const stored = [...state.objects.values()][0];
+    expect(stored).toEqual(jpeg());
+  });
+
   it("accepts an emoji (JSON, as before) and plain old joins without any avatar", async () => {
     expect((await join(json({ pin: "123456", name: "Ben", emoji: "🐻" }), {})).status).toBe(200);
     expect((await join(json({ pin: "123456", name: "Old" }), {})).status).toBe(200);
@@ -131,7 +139,6 @@ describe("joining with an avatar", () => {
     ["a PNG", { bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0]), type: "image/png" }, 415, "invalid_avatar"],
     ["SVG disguised as JPEG", { bytes: new TextEncoder().encode("<svg/>"), type: "image/jpeg" }, 415, "invalid_avatar"],
     ["a huge image", { bytes: jpeg(3000, 3000), type: "image/jpeg" }, 415, "invalid_avatar"],
-    ["EXIF metadata", { bytes: jpeg(256, 256, seg(0xe1, [69, 120, 105, 102, 0, 0, 1])), type: "image/jpeg" }, 415, "invalid_avatar"],
     ["a file over 150 KB", { bytes: new Uint8Array(160 * 1024).fill(0xff), type: "image/jpeg" }, 413, "avatar_too_large"],
   ])("rejects %s and stores nothing", async (_, photo, status, error) => {
     const res = await join(multipart({ pin: "123456", name: "Eve" }, photo), {});

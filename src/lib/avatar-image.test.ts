@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AVATAR_MAX_BYTES, checkAvatarJpeg, initials, legacyEmoji } from "./avatar-image";
+import { AVATAR_MAX_BYTES, checkAvatarJpeg, initials, legacyEmoji, stripJpegMetadata } from "./avatar-image";
 
 const seg = (marker: number, payload: number[]) => [0xff, marker, (payload.length + 2) >> 8, (payload.length + 2) & 255, ...payload];
 const ascii = (s: string) => [...s].map((c) => c.charCodeAt(0));
@@ -44,6 +44,26 @@ describe("checkAvatarJpeg", () => {
 
   it("rejects files over the byte limit", () => {
     expect(checkAvatarJpeg(new Uint8Array(AVATAR_MAX_BYTES + 1))).toMatchObject({ reason: "too_large" });
+  });
+});
+
+describe("stripJpegMetadata", () => {
+  const exif = seg(0xe1, [...ascii("Exif\0\0"), 0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 8]);
+  const xmp = seg(0xe1, ascii("http://ns.adobe.com/xap/1.0/\0<x/>"));
+  const icc = seg(0xe2, [...ascii("ICC_PROFILE\0"), 1, 1, 9, 9]);
+
+  it("removes EXIF, XMP, IPTC and comments so Safari selfies pass, keeping the image data", () => {
+    const safari = jpeg(256, 256, [exif, xmp, seg(0xed, [1, 2]), seg(0xfe, ascii("hi")), icc]);
+    expect(checkAvatarJpeg(safari)).toMatchObject({ reason: "has_metadata" });
+    const clean = stripJpegMetadata(safari);
+    expect(checkAvatarJpeg(clean)).toEqual({ ok: true, width: 256, height: 256 });
+    expect(clean).toEqual(jpeg(256, 256, [icc])); // colour profile kept, scan data intact
+  });
+
+  it("leaves clean JPEGs and non-JPEGs untouched", () => {
+    expect(stripJpegMetadata(jpeg(256, 256))).toEqual(jpeg(256, 256));
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+    expect(stripJpegMetadata(png)).toBe(png);
   });
 });
 
