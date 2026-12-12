@@ -8,6 +8,7 @@ export type RankedPlayer = {
   score: number;
   /** Points won on the last revealed question, streak bonus included. */
   lastPoints: number;
+  streak?: number;
   /** 1-based; tied scores share a rank. */
   rank: number;
 };

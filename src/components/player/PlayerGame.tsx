@@ -96,6 +96,11 @@ function PlayerLive({ lang, gameId, token, t }: { lang: Locale; gameId: string; 
     return (
       <Screen lang={lang} t={t} tag={tag} banner={banner}>
         {body}
+        {view.status === "reveal" && r.correct && view.me.streak && view.me.streak >= 2 ? (
+          <p className="tag" style={{ alignSelf: "center", textAlign: "center", background: "var(--y)" }}>
+            🔥 {fmt(t.player.combo, { n: view.me.streak })}
+          </p>
+        ) : null}
       </Screen>
     );
   }

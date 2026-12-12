@@ -148,8 +148,10 @@ describe("a full game", () => {
 
     const a = await playerView(game.gameId, alice.playerToken);
     expect(a.me.lastPoints).toBeGreaterThanOrEqual(1000); // ≥900 speed + 100 streak
+    expect(a.me.streak).toBe(2);
     expect(a.me.score).toBe(before + a.me.lastPoints);
     const b = await playerView(game.gameId, bob.playerToken);
+    expect(b.me.streak).toBe(1);
     expect(b.me.lastPoints).toBeLessThan(1001); // first correct answer: no bonus
   });
 
@@ -162,6 +164,7 @@ describe("a full game", () => {
       .eq("id", game.gameId);
     expect((await submitAnswer(game.gameId, alice.playerToken, 2, 1)).outcome).toBe("late");
     expect((await hostView(game.gameId, game.hostToken)).status).toBe("reveal");
+    expect((await playerView(game.gameId, alice.playerToken)).me.streak).toBe(0);
   });
 
   it("ends after the last question and records the result", async () => {

@@ -230,9 +230,16 @@ async function loadGame(gameId: string): Promise<GameRow> {
 }
 
 async function loadPlayers(gameId: string): Promise<RankedPlayer[]> {
-  const { data, error } = await db().from("players").select("id, name, score, last_points").eq("game_id", gameId);
+  const { data, error } = await db().from("players").select("id, name, score, last_points, streak").eq("game_id", gameId);
   if (error) throw error;
-  return rankPlayers(data.map((p) => ({ id: p.id, name: p.name, score: p.score, lastPoints: p.last_points })));
+  const showStreak = process.env.DISABLE_STREAK_DISPLAY !== "1";
+  return rankPlayers(data.map((p) => ({
+    id: p.id,
+    name: p.name,
+    score: p.score,
+    lastPoints: p.last_points,
+    streak: showStreak ? p.streak : undefined,
+  })));
 }
 
 async function loadAnswers(gameId: string, index: number) {

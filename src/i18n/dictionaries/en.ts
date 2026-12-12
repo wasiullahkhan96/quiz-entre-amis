@@ -99,6 +99,9 @@ export const en: Dictionary = {
     edited: "Edited {date}",
   },
   host: {
+    music: "Music",
+    effects: "Sound effects",
+    audioError: "Audio unavailable",
     lobbyTag: "Waiting room",
     scan: "Scan to play",
     orCode: "or enter the code",
@@ -121,6 +124,7 @@ export const en: Dictionary = {
     ended: "Game over",
   },
   player: {
+    combo: "{n} in a row · +100 bonus included",
     youreIn: "You're in!",
     startsSoon: "Watch the host's screen, it's about to start.",
     sent: "Answer sent",
